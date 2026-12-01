@@ -261,6 +261,36 @@ The `frontier-scan` workflow appends a diff here every run. Structural changes (
 frontier, a model rename, a capability crossing from "differentiator" to "default") are flagged
 `[AGENT-IMPACT]` and trigger a PR against `agents/proveit.md`.
 
+- **2026-12-01 (lightweight monitor)** — Biweekly `frontier-scan` announcement-monitor pass (Sonnet 5,
+  no API-key swarm). Prior snapshot (v5, generated 2026-09-01) is now three scan cycles stale — every lab
+  shipped at least one new flagship generation in the gap. Flagging for a full heavy-workflow refresh, and
+  surfacing the two dated releases that fall inside this run's 14-day window.
+  - **`[AGENT-IMPACT]`** New OpenAI flagship pair: **GPT-6.2 Astra & Sol** (2026-11-17), superseding
+    GPT-6 Astra/GPT-6.1 Sol (themselves unlogged since the v5 snapshot predates GPT-6 entirely). Astra
+    $8/$40 per Mtok — a 20% cut from GPT-6 Astra's $10/$50 launch price — Sol unchanged at $2/$10. Artificial
+    Analysis Intelligence Index: Astra 62, Sol 57 (Astra ~$2.52/task at Xhigh vs Claude Fable 5.2's ~$9.08/task
+    at High for the same 62 score — a materially cheaper way to hit that capability bar). GPT-6.2 Sol began
+    rolling into the regular ChatGPT Chat tab for Plus/Pro/Business/Enterprise 2026-11-23→29, replacing GPT-6
+    Sol as the default for every paid chat user, not just Work/Codex.
+  - **`[AGENT-IMPACT]`** New Google flagship variant: **Gemini 4 Neon** (2026-11-18), the fourth Gemini 4
+    release (after Argon 10-13, Carbon 11-10, Hydrogen 11-12). Scores 61 on the Artificial Analysis
+    Intelligence Index v5.0.1 — highest of any Gemini model and third overall behind Claude Fable 5.2 (65)
+    and GPT-6.2 Astra (62) — at $3/$15 per Mtok, no free tier; took Argon's place in the Gemini app for
+    Google AI Pro/Ultra. Gemini 3.5 Pro remains unreleased.
+  - **`[AGENT-IMPACT]`** Canonical-benchmark drift: the Artificial Analysis Intelligence Index (v5.0.1), not
+    SWE-bench Verified, is now the cross-lab yardstick every outlet above uses to rank Fable 5.2 vs. GPT-6.2
+    Astra vs. Gemini 4 Neon. Section 1's flagship table and Section 4's token-economics framing (both built
+    on SWE-bench Verified/Pro) should be re-benchmarked against this index on the next full refresh.
+  - Context (outside the 14-day window, not independently flagged but needed to read the above): Anthropic
+    shipped Claude Opus 5.5 (2026-09-22), Sonnet 5.5 (2026-09-28), Haiku 5.5 (2026-10-07), and Claude Fable
+    5.2 / Mythos 5.2 (2026-11-09, $8/$40, AA Index 65 — current overall leader) and filed/priced an S-1 IPO
+    in October–November 2026. xAI (Grok 4.7, 2026-09-21, still newest; Grok 5 unreleased, now missing four
+    straight quarterly targets), Meta (Muse Spark Open, 816B MoE, 2026-10-15), and DeepSeek (V4.1-Flash-1017,
+    2026-10-17; no new flagship) had no releases inside this run's 14-day window.
+  - **Recommendation:** trigger `scripts/frontier-scan.workflow.mjs` (`mode: full`) on Max as soon as
+    possible — this lightweight monitor only confirms *that* the frontier moved, not the full diff; Sections
+    1–5 still describe the pre-GPT-6/pre-Gemini-4/pre-Opus-5.5 frontier as current.
+
 - **2026-09-01 (snapshot v5)** — Biweekly frontier-watch delta scan. Four material strategic and cost-model
   shifts since 2026-08-06; no new model releases.
   - **`[AGENT-IMPACT]`** Claude Sonnet 5 pricing locked permanent: Anthropic cancelled the 2026-08-31 increase
