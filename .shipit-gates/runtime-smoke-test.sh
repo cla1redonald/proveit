@@ -22,20 +22,87 @@
 #   SHIPIT_SMOKE_SELECTOR      selector that must render (default "body").
 #   SHIPIT_SMOKE_FAIL_ON_CONSOLE  "1" → fail on browser console errors (default: warn).
 #   SHIPIT_SMOKE_BASE          git base for the [no-smoke] scan (default origin/main).
+#   SHIPIT_SMOKE_HEAD          git head for the [no-smoke] scan (default HEAD). CI sets this to
+#                              the deployed sha, because CI checks out the BASE branch (below).
+#
+# TRUST BOUNDARY (2026-12): SHIPIT_SMOKE_AUTH_CMD and SHIPIT_SMOKE_E2E_CMD are run with
+# `bash -c`, and the authed tier holds SHIPIT_SMOKE_AUTH_TOKEN. Whoever controls the config
+# controls a shell in that job. So in CI the config and this script MUST come from the base
+# branch, never from the commit under test: runtime-smoke.yml checks out the default branch
+# and only then sources smoke.conf. Do not "fix" that workflow to check out the deployed sha.
+#
+#   SHIPIT_SMOKE_TIERS         which tiers this run is responsible for, comma-separated, from
+#                              http,authed,ui,e2e (default: all four). CI splits the work:
+#                              runtime-smoke.yml runs http,ui,e2e with NO secret in the job;
+#                              runtime-smoke-authed.yml runs authed in an environment-bound job.
+#                              A tier left out here is someone else's job, not a skipped one.
+#
+# RESULT is one of pass | fail | skipped, and a skip never prints "runtime-smoke OK":
+#   skipped = no deploy URL, a [no-smoke] override, or zero checks actually ran.
+# PARTIAL: a tier that was REQUESTED (in SHIPIT_SMOKE_TIERS and configured) but did not run
+# is never folded into a clean pass. The exit code stays 0, but the result line reads
+# "PASS (partial): N check(s) passed; NOT RUN: ui (playwright missing), authed (no token)",
+# a warning annotation is raised, and $GITHUB_OUTPUT gets not_run=ui,authed. The cases:
+#   ui      SHIPIT_SMOKE_UI=1 but Playwright is not installed, or the page answered 401/403
+#           (deployment protection: the login screen is not the app)
+#   authed  SHIPIT_SMOKE_AUTH_PATHS / _AUTH_CMD are set but there is no SHIPIT_SMOKE_AUTH_TOKEN
+# The result goes to stdout, to $GITHUB_OUTPUT (result=…, not_run=…) and to $GITHUB_STEP_SUMMARY.
 
 set -uo pipefail
 
+not_run_tiers=""; not_run_detail=""
+not_run() { # not_run <tier> <reason>   (a requested tier that did not run)
+  not_run_tiers="${not_run_tiers}${not_run_tiers:+,}$1"
+  not_run_detail="${not_run_detail}${not_run_detail:+, }$1 ($2)"
+  echo "::warning::runtime-smoke: tier '$1' was requested but did NOT run: $2"
+}
+
+finish() { # finish <pass|fail|skipped> <one-line reason>
+  local result="$1" why="$2" partial=""
+  [ -n "$not_run_tiers" ] && partial="NOT RUN: $not_run_detail"
+  if [ -n "${GITHUB_OUTPUT:-}" ]; then
+    printf 'result=%s\n' "$result" >> "$GITHUB_OUTPUT"
+    printf 'not_run=%s\n' "$not_run_tiers" >> "$GITHUB_OUTPUT"
+  fi
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    case "$result" in
+      pass)    if [ -n "$partial" ]; then
+                 printf '### Runtime smoke: PASS (partial)\n\n%s\n\n**%s**\n' "$why" "$partial" >> "$GITHUB_STEP_SUMMARY"
+               else
+                 printf '### Runtime smoke: PASS\n\n%s\n' "$why" >> "$GITHUB_STEP_SUMMARY"
+               fi ;;
+      fail)    printf '### Runtime smoke: FAIL\n\n%s\n%s\n' "$why" "${partial:+
+**$partial**}" >> "$GITHUB_STEP_SUMMARY" ;;
+      skipped) printf '### Runtime smoke: NOT RUN (this is not a pass)\n\n%s\n%s\n' "$why" "${partial:+
+**$partial**}" >> "$GITHUB_STEP_SUMMARY" ;;
+    esac
+  fi
+  case "$result" in
+    pass)    if [ -n "$partial" ]; then
+               echo "::warning::runtime-smoke PASS (partial): $why; $partial"
+               echo "runtime-smoke PASS (partial): $why; $partial"
+             else
+               echo "runtime-smoke OK: $why"
+             fi
+             exit 0 ;;
+    skipped) echo "::warning::runtime-smoke SKIPPED (not a pass): $why${partial:+; $partial}"
+             echo "runtime-smoke: RESULT=skipped"; exit 0 ;;
+    *)       echo "::error::runtime-smoke FAILED: $why${partial:+; $partial}"; exit 1 ;;
+  esac
+}
+
+TIERS=",${SHIPIT_SMOKE_TIERS:-http,authed,ui,e2e},"
+tier() { case "$TIERS" in *",$1,"*) return 0 ;; *) return 1 ;; esac; }   # tier <name> → is it ours?
+
 URL="${SHIPIT_DEPLOY_URL:-${1:-}}"
 if [ -z "$URL" ]; then
-  echo "runtime-smoke: no deploy URL (set SHIPIT_DEPLOY_URL or pass one) — skipping."
-  exit 0
+  finish skipped "no deploy URL (set SHIPIT_DEPLOY_URL or pass one), nothing was checked"
 fi
-if git log --format='%B' "${SHIPIT_SMOKE_BASE:-origin/main}..HEAD" 2>/dev/null | grep -qiF '[no-smoke]'; then
-  echo "runtime-smoke: [no-smoke] override present — skipping."
-  exit 0
+if git log --format='%B' "${SHIPIT_SMOKE_BASE:-origin/main}..${SHIPIT_SMOKE_HEAD:-HEAD}" 2>/dev/null | grep -qiF '[no-smoke]'; then
+  finish skipped "[no-smoke] override present in the commits under test"
 fi
 
-fail=0
+fail=0; checks=0
 
 # ── 1. HTTP smoke: every path must answer non-5xx, non-timeout ────────────────
 # A path may pin an EXACT expected status with "=NNN" (e.g. /api/capture=401,
@@ -47,6 +114,7 @@ http_check() {  # $1=path-spec  $2=auth-header-or-empty
   p="${spec%%=*}"; want=""
   [ "$spec" != "$p" ] && want="${spec#*=}"
   full="${URL%/}${p}"
+  checks=$((checks+1))
   if [ -n "$auth" ]; then
     code="$(curl -s -o /dev/null --max-time 25 -w '%{http_code}' -H "$auth" "$full" 2>/dev/null)"
   else
@@ -65,12 +133,14 @@ http_check() {  # $1=path-spec  $2=auth-header-or-empty
   fi
 }
 
-PATHS="${SHIPIT_SMOKE_PATHS:-/}"
-IFS=',' read -ra ARR <<< "$PATHS"
-for spec in "${ARR[@]}"; do
-  [ -n "$spec" ] || continue
-  http_check "$spec" ""
-done
+PATHS="${SHIPIT_SMOKE_PATHS-/}"   # unset → "/"; explicitly empty → no HTTP paths (reported as skipped if nothing else runs)
+if tier http; then
+  IFS=',' read -ra ARR <<< "$PATHS"
+  for spec in ${ARR[@]+"${ARR[@]}"}; do   # the +… form: an empty array is not "unbound" on bash 3.2
+    [ -n "$spec" ] || continue
+    http_check "$spec" ""
+  done
+fi
 
 # ── 1b. Authenticated tier (optional): data correctness, not just liveness ────
 # Tiers 1+2 prove liveness/routing/auth — they CANNOT see wrong-rows-returned-to-
@@ -82,33 +152,48 @@ done
 #                            delete), run with SHIPIT_DEPLOY_URL + the token in env.
 #                            Reference implementation: FocusBoard's capture →
 #                            inbox → dismiss loop in its .shipit-gates copy.
-if [ -n "${SHIPIT_SMOKE_AUTH_TOKEN:-}" ]; then
+if ! tier authed; then
+  echo "runtime-smoke: authed tier is not this run's job (SHIPIT_SMOKE_TIERS), it runs in the environment-bound workflow."
+elif [ -n "${SHIPIT_SMOKE_AUTH_TOKEN:-}" ]; then
   if [ -n "${SHIPIT_SMOKE_AUTH_PATHS:-}" ]; then
     IFS=',' read -ra AARR <<< "$SHIPIT_SMOKE_AUTH_PATHS"
-    for spec in "${AARR[@]}"; do
+    for spec in ${AARR[@]+"${AARR[@]}"}; do
       [ -n "$spec" ] || continue
       http_check "$spec" "Authorization: Bearer $SHIPIT_SMOKE_AUTH_TOKEN"
     done
   fi
   if [ -n "${SHIPIT_SMOKE_AUTH_CMD:-}" ]; then
     echo "runtime-smoke[authed]: running round-trip → $SHIPIT_SMOKE_AUTH_CMD"
+    checks=$((checks+1))
     if SHIPIT_DEPLOY_URL="$URL" bash -c "$SHIPIT_SMOKE_AUTH_CMD"; then
       echo "runtime-smoke[authed]: round-trip ✓"
     else
       echo "::error::runtime-smoke[authed]: round-trip FAILED — wrong data to an authed caller on the deployed artifact"; fail=1
     fi
   fi
+elif [ -n "${SHIPIT_SMOKE_AUTH_PATHS:-}${SHIPIT_SMOKE_AUTH_CMD:-}" ]; then
+  # Configured but no credential: that is a requested tier that did not run, not a pass.
+  not_run authed "no token"
 else
-  echo "runtime-smoke: no SHIPIT_SMOKE_AUTH_TOKEN — authed tier skipped (liveness only; this tier cannot see data correctness)."
+  echo "runtime-smoke: authed tier not configured (liveness only; this tier is what sees data correctness)."
 fi
 
 # ── 2. UI smoke: the real rendered page (Playwright) ──────────────────────────
-if [ "${SHIPIT_SMOKE_UI:-0}" = "1" ]; then
+if tier ui && [ "${SHIPIT_SMOKE_UI:-0}" = "1" ]; then
   here="$(cd "$(dirname "$0")" && pwd)"
   if command -v node >/dev/null 2>&1 && node -e "require.resolve('playwright')" >/dev/null 2>&1; then
-    SHIPIT_SMOKE_UI_URL="${SHIPIT_SMOKE_UI_URL:-$URL}" node "$here/ui-smoke.mjs" || fail=1
+    # ui-smoke.mjs exits 0 when the page is auth-gated (401/403) because the login screen
+    # is not the app. It writes the reason here so that skip is reported, not counted.
+    ui_skip="$(mktemp 2>/dev/null || echo "/tmp/shipit-ui-skip.$$")"; : > "$ui_skip"
+    if SHIPIT_SMOKE_UI_URL="${SHIPIT_SMOKE_UI_URL:-$URL}" SHIPIT_SMOKE_UI_SKIP_FILE="$ui_skip" node "$here/ui-smoke.mjs"; then
+      if [ -s "$ui_skip" ]; then not_run ui "$(head -1 "$ui_skip")"; else checks=$((checks+1)); fi
+    else
+      checks=$((checks+1)); fail=1
+    fi
+    rm -f "$ui_skip"
   else
-    echo "::warning::runtime-smoke: UI check requested but Playwright isn't installed — run 'npm i -D playwright && npx playwright install chromium'. Skipping the UI smoke."
+    echo "runtime-smoke: UI check requested but Playwright isn't installed: run 'npm i -D playwright && npx playwright install chromium'."
+    not_run ui "playwright missing"
   fi
 fi
 
@@ -120,8 +205,9 @@ fi
 #   e.g.  SHIPIT_SMOKE_E2E_CMD="npx playwright test"
 #         SHIPIT_SMOKE_E2E_CMD="npx cypress run --config baseUrl=$SHIPIT_DEPLOY_URL"
 #         SHIPIT_SMOKE_E2E_CMD="npx cucumber-js"
-if [ -n "${SHIPIT_SMOKE_E2E_CMD:-}" ]; then
+if tier e2e && [ -n "${SHIPIT_SMOKE_E2E_CMD:-}" ]; then
   echo "runtime-smoke: running E2E suite → $SHIPIT_SMOKE_E2E_CMD"
+  checks=$((checks+1))
   if SHIPIT_DEPLOY_URL="$URL" BASE_URL="$URL" bash -c "$SHIPIT_SMOKE_E2E_CMD"; then
     echo "runtime-smoke: E2E suite passed ✓"
   else
@@ -129,9 +215,10 @@ if [ -n "${SHIPIT_SMOKE_E2E_CMD:-}" ]; then
   fi
 fi
 
-if [ "$fail" -eq 0 ]; then
-  echo "runtime-smoke OK"
-  exit 0
+if [ "$fail" -ne 0 ]; then
+  finish fail "the deployed artifact is broken at runtime despite green CI ($URL)"
 fi
-echo "::error::runtime-smoke FAILED — the deployed artifact is broken at runtime despite green CI."
-exit 1
+if [ "$checks" -eq 0 ]; then
+  finish skipped "zero checks ran against $URL (tiers in scope: ${SHIPIT_SMOKE_TIERS:-http,authed,ui,e2e}; nothing configured for them, or every requested tier did not run)"
+fi
+finish pass "$checks check(s) passed against $URL"

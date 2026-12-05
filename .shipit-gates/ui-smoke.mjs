@@ -38,6 +38,12 @@ try {
     // Skip the render check honestly rather than claim a render; the public PRODUCTION deploy
     // (deployment_status fires there too) is where the UI is actually verified.
     console.warn(`::warning::ui-smoke: ${url} → HTTP ${status} (auth-gated — likely deployment protection). The protection screen is not the app, so the render assertion is SKIPPED here, not false-passed. The production deploy verifies the UI.`);
+    // Tell runtime-smoke-test.sh this was a SKIP, so it reports "NOT RUN: ui" instead of
+    // counting a check that never asserted anything. (Exit stays 0: older callers unaffected.)
+    if (process.env.SHIPIT_SMOKE_UI_SKIP_FILE) {
+      const { writeFileSync } = await import("node:fs");
+      writeFileSync(process.env.SHIPIT_SMOKE_UI_SKIP_FILE, `HTTP ${status} auth-gated\n`);
+    }
     await browser.close();
     process.exit(0);
   }

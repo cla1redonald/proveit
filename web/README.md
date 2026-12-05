@@ -142,6 +142,18 @@ Deploys to Vercel from the `cla1redonald/proveit` repo with `web/` set as the pr
 
 The `web/vercel.json` declares the build/install commands. Route handlers run in Node.js (the Anthropic SDK uses Node built-ins; Edge runtime would break).
 
+### Runtime smoke gate
+
+After every Vercel deploy (preview and production), `.github/workflows/runtime-smoke.yml` checks the deployed URL. The checks are set in `.shipit-gates/smoke.conf`: `GET /` and `GET /api/waitlist` must not return a 5xx or time out, and the page must render a `main` element in a real browser (Playwright). Every `/api` route is POST only, so these GETs never trigger an LLM call. The gate scripts are ShipIt V4 gates v4.1.0 (see `.shipit-gates/.version`).
+
+Three things to know:
+
+- **The smoke workflow holds no secret, and must never hold one.** For the `deployment_status` event GitHub runs the workflow file from the deployed commit, so a pull request can rewrite that file and read any secret it names. `tests/unit/smoke-workflow-secrets.test.ts` fails if a `deployment_status` workflow names a secret or an environment.
+- **Config comes from `main`.** The workflow reads `smoke.conf` and the gate script from the default branch, not from the deployed commit. A change to either takes effect after merge, not on its own pull request.
+- **There is no authenticated tier.** ProveIt has no signed-in surface to smoke-test, so `runtime-smoke-authed.yml` is not installed and no `smoke-authed` GitHub Environment is needed. If one is ever added, the credential belongs in that environment (restricted to `main`), never in a repository secret.
+
+A run that says "PASS (partial)" or "NOT RUN" is not a clean pass: it names the tier that did not run. On preview deploys behind Vercel deployment protection the browser check reports NOT RUN, because the login screen is not the app.
+
 ---
 
 ## Project structure
