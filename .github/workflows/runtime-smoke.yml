@@ -7,8 +7,26 @@ name: Runtime smoke-test
 # the DEPLOYED artifact: HTTP (curl) + the rendered UI (Playwright) + an optional E2E suite.
 #
 # Per-repo config: .shipit-gates/smoke.conf (SHIPIT_SMOKE_PATHS / _UI / _SELECTOR / _E2E_CMD).
-# No config → nothing to check → skips. The gate honours a [no-smoke] commit override.
+# The gate honours a [no-smoke] commit override.
 # NOTE: the installer rewrites the gate paths below into the repo's local gate dir.
+#
+# TRUST BOUNDARY: THIS JOB HOLDS NO SECRET, AND MUST NEVER HOLD ONE.
+# For `deployment_status` GitHub runs the workflow file from the DEPLOYED commit, and a PR
+# preview deploy fires it. So a PR controls this whole file: it can change the checkout,
+# the steps, anything. Whatever secret this file can name, a PR can read. The rules:
+#   * no `secrets.*` reference in this file, ever (tests/gate-hardening.sh enforces it);
+#   * the authenticated tier lives in runtime-smoke-authed.yml, which runs from the
+#     default branch (`workflow_run`) in a job bound to the `smoke-authed` environment.
+#     See that file's header for the one-time environment setup.
+# This job still takes smoke.conf, the gate script and any E2E suite from the DEFAULT
+# BRANCH and uses the deployed sha only as data (the URL, the [no-smoke] scan range). That
+# is defence in depth for an honest PR that merely edits smoke.conf; it is not what protects
+# a secret, because the PR could edit this file instead. Consequence: a change to
+# smoke.conf or the E2E suite takes effect once merged, not on its own PR.
+#
+# NOT RUN is not PASS: a missing smoke.conf, a [no-smoke] override, zero checks, or a
+# requested tier that did not run (PASS (partial)) raise a warning annotation and say so in
+# the job summary, and the final step is named accordingly.
 
 on: deployment_status
 
@@ -18,20 +36,24 @@ permissions:
 jobs:
   runtime-smoke:
     # Only when a deploy actually succeeded, and only if we got a URL to hit.
-    if: github.event.deployment_status.state == 'success' && github.event.deployment_status.environment_url != ''
+    # (The smoke-authed environment's own deployment records are ignored: no loop.)
+    if: github.event.deployment_status.state == 'success' && github.event.deployment_status.environment_url != '' && github.event.deployment.environment != 'smoke-authed'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ github.event.deployment_status.deployment.sha }}
+          # The trusted side: default branch, NOT the deployed sha (see TRUST BOUNDARY).
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
 
-      - name: Inspect smoke config
+      - name: Inspect smoke config (from the default branch)
         id: conf
         run: |
           if [ ! -f .shipit-gates/smoke.conf ]; then
-            echo "No .shipit-gates/smoke.conf — runtime-smoke has nothing to check. Skipping."
+            echo "::warning::runtime-smoke NOT RUN (not a pass): no .shipit-gates/smoke.conf on the default branch, so this deploy was not smoke-tested."
+            printf '### Runtime smoke: NOT RUN (this is not a pass)\n\nNo `.shipit-gates/smoke.conf` on the default branch. Nothing was checked against the deploy.\n' >> "$GITHUB_STEP_SUMMARY"
             echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0
           fi
           echo "skip=0" >> "$GITHUB_OUTPUT"
@@ -51,9 +73,27 @@ jobs:
         run: npm i playwright && npx playwright install --with-deps chromium
 
       - name: Smoke-test the live deploy
+        id: smoke
         if: steps.conf.outputs.skip == '0'
         env:
           SHIPIT_DEPLOY_URL: ${{ github.event.deployment_status.environment_url }}
+          # The deployed commit, as data only: the [no-smoke] scan reads its messages.
+          SHIPIT_SMOKE_BASE: origin/${{ github.event.repository.default_branch }}
+          SHIPIT_SMOKE_HEAD: ${{ github.event.deployment_status.deployment.sha }}
+          # Unauthenticated tiers only. The authed tier is NOT this job's (see header):
+          # there is deliberately no token here, and none may be added.
+          SHIPIT_SMOKE_TIERS: http,ui,e2e
         run: |
           set -a; . .shipit-gates/smoke.conf; set +a
           bash .shipit-gates/runtime-smoke-test.sh
+
+      # A green tick on the job must not read as "smoke passed" when nothing, or not everything, ran.
+      - name: "Result: NOT RUN (not a pass)"
+        if: steps.conf.outputs.skip == '1' || steps.smoke.outputs.result == 'skipped'
+        run: echo "::warning::runtime-smoke did not check this deploy. See the job summary for why."
+
+      - name: "Result: PASS (partial), a requested tier did not run"
+        if: steps.smoke.outputs.result == 'pass' && steps.smoke.outputs.not_run != ''
+        env:
+          NOT_RUN: ${{ steps.smoke.outputs.not_run }}
+        run: echo "::warning::runtime-smoke passed only in part. NOT RUN -> $NOT_RUN. See the job summary."
