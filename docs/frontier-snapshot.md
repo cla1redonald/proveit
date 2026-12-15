@@ -261,6 +261,43 @@ The `frontier-scan` workflow appends a diff here every run. Structural changes (
 frontier, a model rename, a capability crossing from "differentiator" to "default") are flagged
 `[AGENT-IMPACT]` and trigger a PR against `agents/proveit.md`.
 
+- **2026-12-15 (frontier-scan monitor delta — lightweight announcement check, not a full resynthesis)** —
+  Scanned the last 14 days (2026-12-01 → 2026-12-15) across the big six labs. **This snapshot is critically
+  stale first and foremost**: Sections 1–5 above (generated 2026-09-01) still describe Claude Opus 5/Sonnet 5,
+  GPT-5.6, Gemini 3.6 Flash, and Grok 4.5 as current, but every one of the six labs has shipped at least one
+  further flagship generation since then (Anthropic: Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.1, Fable
+  5.2/Mythos 5.2; OpenAI: GPT-6, 6.1 Sol/Terra, 6.2 Astra/Sol, 6.3 Astra; Google: Gemini 4 Argon/Carbon/
+  Hydrogen/Neon; xAI: Grok 4.6, 4.7; Meta: Muse Spark 1.3, Wonder, Ember). **A full
+  `frontier-scan.workflow.mjs` run is needed to resynthesize Sections 1–5** — this entry, per the lightweight
+  monitor's scope, covers only what changed in the last 14 days.
+  - **`[AGENT-IMPACT]`** New OpenAI flagship: **GPT-6.3 Astra** (2026-12-11), $8/$40 per Mtok (unchanged from
+    GPT-6.2 Astra), adds native audio + video understanding and a "persistent reasoning" mode for multi-hour
+    tasks. OpenAI's own launch comparison puts it ahead of Gemini 4 Neon and Claude Fable 5.2 on Terminal-Bench
+    4.1 cost-efficiency, though Fable 5.2 still leads on the Artificial Analysis Intelligence Index (64.8 vs
+    64.0). This is the third Astra-class release since this file's 2026-09-01 cutoff (GPT-6 → 6.2 → 6.3) — the
+    GPT-5.6 entry in Sections 1/4 is now two generations stale.
+  - **`[AGENT-IMPACT]`** Google Gemini 4 Carbon/Argon introductory pricing expired 2026-11-30; the standard
+    rate since 2026-12-01 is **$4/$20 per Mtok, a 100% increase** from the $2/$10 launch price. (Gemini 4 itself
+    — Argon/Carbon/Hydrogen/Neon — launched in stages 2026-10-13 through 2026-11-18, before this scan's 14-day
+    window, and is entirely missing from Section 1, which still lists Gemini 4 as "in pre-training.")
+  - **`[AGENT-IMPACT]`** Meta cut its commodity-tier model price >20%: **Muse Ember 1.1** (2026-12-08) is
+    priced at $0.07/$0.35 per Mtok, down 30% from Ember 1.0's $0.10/$0.50, positioned as a cheap sub-agent model
+    (free through 2026-12-15).
+  - No new model or pricing move from xAI (Grok 5 remains unreleased, still training behind Grok 4.8/4.9;
+    current flagship is Grok 4.7, 2026-09-21) or DeepSeek (V4.1 Flash refreshed to a -1214 checkpoint on
+    2026-12-14 with large benchmark gains — Terminal-Bench 4.1 38.5→61.1 — but unchanged pricing, so not a
+    pricing-shift flag; no new DeepSeek flagship).
+
+  _Sources for this delta: [OpenAI — Introducing GPT-6.3 Astra](https://openai.com/index/introducing-gpt-6-3-astra/),
+  [OpenAI API pricing](https://developers.openai.com/api/docs/pricing), [Google — Gemini 4 Live / Live
+  Translate](https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-live-gemini-4-live-translate/),
+  [Reuters/Yahoo — Gemini 4 Argon launch](https://tech.yahoo.com/ai/gemini/articles/google-launches-flagship-ai-model-160147613.html),
+  [orcarouter.ai — Gemini 4 release tracker](https://www.orcarouter.ai/blog/gemini-4-release-date),
+  [gradually.ai — Meta AI statistics / Muse Ember pricing](https://www.gradually.ai/en/meta-ai-statistics/),
+  [DeepSeek API changelog](https://api-docs.deepseek.com/updates/), [Bloomberg — DeepSeek V4.1 Flash
+  1214](https://www.bloomberg.com/news/articles/2026-12-14/deepseek-releases-ai-upgrade-trained-on-nvidia-huawei-chips),
+  [Sumus/felloai — Grok 5 status](https://felloai.com/all-we-know-so-far-about-grok-5/)._
+
 - **2026-09-01 (snapshot v5)** — Biweekly frontier-watch delta scan. Four material strategic and cost-model
   shifts since 2026-08-06; no new model releases.
   - **`[AGENT-IMPACT]`** Claude Sonnet 5 pricing locked permanent: Anthropic cancelled the 2026-08-31 increase
