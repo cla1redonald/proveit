@@ -8,9 +8,9 @@
 > hand-edited except to fix a factual error you can cite.
 
 ```yaml
-snapshot_version: 6
+snapshot_version: 7
 generated: 2026-12-26
-generated_by: manual-rebuild
+generated_by: frontier-monitor
 next_scan_due: 2027-01-09
 freshness_horizon_days: 21   # snapshot is "stale" past this; AI-Commoditization agent flags it
 ```
@@ -41,16 +41,18 @@ Prices are US dollars per million tokens, input / output, read from each lab's o
 | Google | **Gemini Helium** (`gemini-helium`) | 2026-12-18 | AA 55, with a free API tier. Replaces Gemini 4 Hydrogen. 1M context | $1.50 / $7.50 |
 | Google | **Gemini 3.8 Flash** (`gemini-3.8-flash`) | 2026-09-02 | Cheaper tier, free API tier | $0.75 / $3.75; **doubles to $1.50 / $7.50 on 2027-01-01** |
 | Meta | **Muse Wonder** (`muse-wonder-1.0`) | In preview, read 2026-12-26 | AA 40. The stronger Wonder Full (AA 46) is only in Muse Code | $4 / $20 |
-| Meta | **Muse Ember 1.1** (`muse-ember-1.1`) | On price list, read 2026-12-26 | Cheapest list price in this table | $0.07 / $0.35 |
+| Meta | **Muse Ember 1.1** (`muse-ember-1.1`) | 2026-12-07 | AA 37. Cheapest list price in this table. 1M context | $0.07 / $0.35 |
 | xAI | **Grok 4.7** (`grok-4.7`) | 2026-09-21 | AA 34. 500K context. Grok 5 is not in xAI's model list or release notes | $2 / $6; $4 / $12 at 200K and above |
 | DeepSeek (open, MIT) | **DeepSeek V4.1 Flash** (`deepseek-flash`) | 2026-09-10, updated 2026-12-14 | AA 40. Terminal-Bench 4.1 61.1. 1M context | $0.15 / $0.60 off-peak; $0.30 / $1.20 peak |
 | Moonshot (open weights, custom licence) | **Kimi K3.1 Pro** (`kimi-k3.1-pro`) | On price list, read 2026-12-26 | AA 43. 1M context. Large model-hosting businesses need a separate agreement | $2 / $10 |
+| Moonshot (weights promised, not yet out) | **Kimi K3.2 Flash** (`kimi-k3.2-flash`) | 2026-12-22 (Kimi apps and Kimi Code; API not yet open) | AA 44, above K3.1 Pro. 1M context, image and video input | $0.30 / $1.20 (announced API price) |
 | Mistral (open weights, custom licence) | **Mistral Large 4** (`mistral-large-4-0`) | 2026-10-06 (preview) | AA 24. 1M context | $0.70 / $2.10 |
 
 **Net:** Anthropic leads the independent ranking, with OpenAI and Google close behind. Six points
 separate first place (65) from Neon and Sonnet 5.6 (59). Sonnet 5.6 costs a quarter of what GPT-6.3
 Astra does per token and scores two points lower, so paying top price buys little on this index. Open
-weights are well behind: Kimi K3.1 Pro scores 43 and DeepSeek V4.1 Flash 40.
+weights are well behind: Kimi K3.1 Pro scores 43 and DeepSeek V4.1 Flash 40. Moonshot's newer K3.2 Flash
+scores 44 at a much lower announced price, but on 2026-12-22 its API and weights were still to come.
 
 **Models to stop quoting:** Opus 5 and 5.5, Sonnet 5 and 5.5, GPT-5.6, GPT-6 Astra, Gemini 3.6 Flash as a
 flagship, Gemini 4 Argon (calls route to Carbon since 2026-12-15), Gemini 4 Hydrogen, Grok 4.5 and
@@ -59,7 +61,7 @@ DeepSeek V4 Flash (retired).
 **Benchmark change:** labs now lead with Terminal-Bench 4.1, FrontierCode 2.0 and the AA index. Do not
 compare those scores with the SWE-bench Verified figures in snapshots v1 to v5.
 
-_Sources: [Anthropic: Opus 5.6 and Sonnet 5.6](https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6), [Anthropic: Fable 5.2](https://www.anthropic.com/claude-fable-and-mythos-5-2), [Anthropic: Haiku](https://www.anthropic.com/claude/haiku), [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing), [OpenAI: GPT-6.3 Astra](https://openai.com/index/introducing-gpt-6-3-astra/), [OpenAI models](https://developers.openai.com/api/docs/models), [OpenAI pricing](https://developers.openai.com/api/docs/pricing), [Google: Gemini Helium](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/), [Gemini pricing](https://aistudio.google.com/docs/pricing), [Gemini release notes](https://aistudio.google.com/docs/changelog), [Meta pricing](https://dev.meta.ai/docs/pricing), [xAI models](https://docs.grok.com/developers/models), [DeepSeek pricing](https://api-docs.deepseek.com/quick_start/pricing), [DeepSeek updates](https://api-docs.deepseek.com/updates/), [Kimi pricing](https://platform.kimi.ai/docs/pricing/chat-k3), [Mistral Large 4](https://docs.mistral.ai/models/mistral-large-4-0), [Artificial Analysis](https://artificialanalysis.ai/leaderboards/models)._
+_Sources: [Anthropic: Opus 5.6 and Sonnet 5.6](https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6), [Anthropic: Fable 5.2](https://www.anthropic.com/claude-fable-and-mythos-5-2), [Anthropic: Haiku](https://www.anthropic.com/claude/haiku), [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing), [OpenAI: GPT-6.3 Astra](https://openai.com/index/introducing-gpt-6-3-astra/), [OpenAI models](https://developers.openai.com/api/docs/models), [OpenAI pricing](https://developers.openai.com/api/docs/pricing), [Google: Gemini Helium](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/), [Gemini pricing](https://aistudio.google.com/docs/pricing), [Gemini release notes](https://aistudio.google.com/docs/changelog), [Meta pricing](https://dev.meta.ai/docs/pricing), [Meta: Muse Ember 1.1](https://dev.meta.ai/resources/blog/build-with-muse-ember-1-1), [xAI models](https://docs.grok.com/developers/models), [DeepSeek pricing](https://api-docs.deepseek.com/quick_start/pricing), [DeepSeek updates](https://api-docs.deepseek.com/updates/), [Kimi pricing](https://platform.kimi.ai/docs/pricing/chat-k3), [Kimi K3.2 Flash](https://www.kimi.ai/blog/kimi-k3-2-flash), [Mistral Large 4](https://docs.mistral.ai/models/mistral-large-4-0), [Artificial Analysis](https://artificialanalysis.ai/leaderboards/models)._
 
 ---
 
@@ -198,6 +200,12 @@ The `frontier-scan` workflow appends a diff here every run. Structural changes (
 frontier, a model rename, a capability crossing from "differentiator" to "default") are flagged
 `[AGENT-IMPACT]` and trigger a PR against `agents/proveit.md`.
 
+- **2026-12-26 (snapshot v7)**: Monitor pass over prices, models and release notes.
+  - **`[AGENT-IMPACT]`** Added Kimi K3.2 Flash (2026-12-22), which v6 missed. It scores 44 on the AA index, above
+    K3.1 Pro, at an announced $0.30 / $1.20. Its API and weights were not yet out when announced.
+  - Muse Ember 1.1 now shows its ship date (2026-12-07) and AA score (37). No listed price had changed.
+  - Not confirmed: ChatGPT release notes (the page would not open), and the Kimi K3.1 Pro pricing link in §1
+    (its price was checked on Moonshot's K3.1 Pro pricing page instead).
 - **2026-12-26 (snapshot v6)**: Full rebuild of sections 1 to 5. It replaces ten unmerged monitor PRs (90, 92, 94 to
   100 and 102), whose claims were used as leads and checked again at source.
   - **`[AGENT-IMPACT]`** Every flagship in v5 has been replaced. Opus 5.6 leads the independent AA index.
