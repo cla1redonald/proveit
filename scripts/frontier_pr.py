@@ -23,6 +23,7 @@ API = f"https://api.github.com/repos/{REPO}"
 PREFIX = "frontier-scan/"
 SNAPSHOT = "docs/frontier-snapshot.md"
 LABELS = ["automated", "frontier-scan", "ai-currency"]
+START = "refs/frontier/start"  # where this run began, so committed changes are checked too
 BODY_COPY = os.path.join(tempfile.gettempdir(), "frontier-pr-current-body.md")
 IDENTITY = ["-c", "user.name=frontier-scan-bot", "-c", "user.email=frontier-scan@proveit.invalid"]
 
@@ -77,8 +78,9 @@ def open_monitor_prs():
 
 
 def changed_files():
-    lines = git("status", "--porcelain", "--untracked-files=all").stdout.splitlines()
-    return [line[3:] for line in lines]
+    """Every file this run has changed, committed or not."""
+    tracked = git("diff", "--name-only", START).stdout.splitlines()
+    return tracked + git("ls-files", "--others", "--exclude-standard").stdout.splitlines()
 
 
 def watchlist(text):
@@ -96,7 +98,7 @@ def watchlist(text):
 def check_snapshot():
     with open(SNAPSHOT, encoding="utf-8") as handle:
         new = handle.read()
-    old = git("show", f"HEAD:{SNAPSHOT}").stdout
+    old = git("show", f"{START}:{SNAPSHOT}").stdout
     if [int(n) for n in re.findall(r"^## (\d)\. ", new, re.M)] != [1, 2, 3, 4, 5, 6]:
         stop("the snapshot must keep sections 1 to 6, in order")
     if not re.search(r"^snapshot_version: \d+\s*$", new, re.M):
@@ -108,12 +110,19 @@ def check_snapshot():
              "description instead: they affect ProveIt's verdicts, so a person decides")
 
 
+def main_version():
+    found = re.search(r"^snapshot_version: (\d+)", git("show", f"origin/main:{SNAPSHOT}").stdout, re.M)
+    return f"The snapshot on main is version {found.group(1) if found else 'unknown'}."
+
+
 def start():
-    if changed_files():
+    if git("status", "--porcelain").stdout.strip():
         stop("the checkout already has changes")
     if git("rev-parse", "--is-shallow-repository").stdout.strip() == "true":
         git("fetch", "--unshallow", "origin")
     git("fetch", "origin", "+refs/heads/main:refs/remotes/origin/main")
+    if git("log", "--branches", "HEAD", "--not", "--remotes", "--format=%h").stdout.strip():
+        stop("the checkout has commits that were never pushed")
     prs = open_monitor_prs()
     if not prs:
         branch = base = f"{PREFIX}auto-{datetime.datetime.now(datetime.timezone.utc):%Y-%m-%d}"
@@ -121,7 +130,9 @@ def start():
         while git("ls-remote", "--heads", "origin", f"refs/heads/{branch}").stdout.strip():
             branch, suffix = f"{base}-{suffix}", suffix + 1
         git("checkout", "-B", branch, "origin/main")
+        git("update-ref", START, "HEAD")
         print(f"NEW: no open monitor PR. Working on {branch}, from main.")
+        print(main_version())
         return
     pr = prs[0]
     branch = pr["head"]["ref"]
@@ -130,10 +141,12 @@ def start():
     if git(*IDENTITY, "merge", "--no-edit", "origin/main", check=False).returncode != 0:
         git("merge", "--abort", check=False)
         stop(f"PR {pr['number']} conflicts with main. A person needs to resolve it: {pr['html_url']}")
+    git("update-ref", START, "HEAD")
     with open(BODY_COPY, "w", encoding="utf-8") as handle:
         handle.write(pr.get("body") or "")
     print(f"CONTINUE: PR {pr['number']} is open: {pr['html_url']}")
     print(f"Working on {branch}, with main merged in. Its current description is in {BODY_COPY}.")
+    print(main_version())
     if len(prs) > 1:
         print(f"NOTE: other monitor PRs are open too: {[p['number'] for p in prs[1:]]}. Say so in your report.")
 
@@ -142,6 +155,8 @@ def save(title, body_file):
     branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
     if not branch.startswith(PREFIX):
         stop(f"on '{branch}', not a {PREFIX} branch. Run start first")
+    if git("merge-base", "--is-ancestor", START, "HEAD", check=False).returncode != 0:
+        stop("this branch was not prepared by start. Run start first")
     with open(body_file, encoding="utf-8") as handle:
         body = handle.read().strip()
     if not title.strip() or not body:
@@ -151,6 +166,7 @@ def save(title, body_file):
         stop(f"only {SNAPSHOT} may change, but these did too: {[p for p in changed if p != SNAPSHOT]}")
     if changed:
         check_snapshot()
+    if git("status", "--porcelain").stdout.strip():
         git("add", SNAPSHOT)
         git(*IDENTITY, "commit", "-m", title)
     if git("diff", "--quiet", "origin/main", "HEAD", check=False).returncode == 0:
@@ -161,7 +177,7 @@ def save(title, body_file):
         pr = api("PATCH", f"/pulls/{mine[0]['number']}", {"title": title, "body": body})
     else:
         pr = api("POST", "/pulls", {"title": title, "body": body, "head": branch, "base": "main", "draft": True})
-        api("POST", f"/issues/{pr['number']}/labels", {"labels": LABELS})
+    api("POST", f"/issues/{pr['number']}/labels", {"labels": LABELS})  # adding a label twice is harmless
     local = git("rev-parse", "HEAD").stdout.strip()
     remote = git("ls-remote", "--heads", "origin", f"refs/heads/{branch}").stdout.split("\t")[0]
     if remote != local:

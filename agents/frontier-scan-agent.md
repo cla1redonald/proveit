@@ -40,8 +40,12 @@ It matters if a fact in sections 1 to 5 is now wrong, or if there is a new flags
 20%, a new standard benchmark, or a lab now ships something the snapshot treats as a differentiator. Bug fixes, research
 papers and rumours do not matter.
 
-If nothing has turned up yet, do step 5 before you decide. If still nothing matters, change nothing, save nothing, and
-end with one line: "Routine pass, nothing to change."
+If nothing has turned up yet, do step 5 before you decide. If still nothing matters, change nothing and save nothing.
+Then end the run:
+
+- If you opened every page you needed: "Routine pass, nothing to change."
+- If you could not open some: "Incomplete pass: found nothing to change, but could not check ..." and list them. Never
+  call that a routine pass.
 
 ### 4. Correct sections 1 and 4, then save
 
@@ -50,8 +54,8 @@ the file contradicts another. Do not just add a note to the change log. Then:
 
 - Add **one** entry for this run at the top of section 6: what changed, with `[AGENT-IMPACT]` on anything that could
   change a ProveIt verdict, and what you could not confirm.
-- Raise `snapshot_version` to one more than the version on `main` (`git show origin/main:docs/frontier-snapshot.md`).
-  If this PR has already raised it, leave it.
+- Raise `snapshot_version` to one more than the version on `main`, which `start` printed. If this PR has
+  already raised it, leave it.
 - Set `generated_by: frontier-monitor`.
 - Leave `generated` and `next_scan_due` alone until step 6.
 
@@ -72,8 +76,9 @@ description. The save script refuses status changes.
 
 ### 6. Finish
 
-- If you checked every price and model row this run, set `generated` to today and `next_scan_due` to 14 days later. If
-  not, leave both and say which rows you did not check.
+- Set `generated` to today and `next_scan_due` to 14 days later **only if** you checked every price and model row and
+  every lab's release notes this run. The next run looks for news from that date, so moving it early hides whatever you
+  skipped. If you missed anything, leave both dates and say what you did not check.
 - Read `agents/proveit.md` and list any price, model or date in it that the snapshot now contradicts.
 - Update `/tmp/pr-body.md` and save again. Save at most three times in a run, because each save starts a paid review.
 

@@ -82,6 +82,15 @@ export async function apply(client, { githubToken, fetchFn = fetch, log = consol
   if (!(await repo.json()).permissions?.push) {
     throw new Error(`The GitHub token cannot write to ${REPO}. Nothing was changed.`);
   }
+  // Ask for a PR from a branch that does not exist. GitHub answers 422 if the token may open PRs, 403 if it may not.
+  const probe = await fetchFn(`https://api.github.com/repos/${REPO}/pulls`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${githubToken}`, Accept: 'application/vnd.github+json' },
+    body: JSON.stringify({ title: 'Permission check', head: 'frontier-scan/no-such-branch', base: 'main' }),
+  });
+  if (probe.status !== 422) {
+    throw new Error(`The GitHub token needs "Pull requests: read and write" (GitHub returned ${probe.status}). Nothing was changed.`);
+  }
   const expires = repo.headers.get('github-authentication-token-expiration');
   // Only reviewed, merged instructions go live, and each run needs the helper script to be on main.
   const raw = 'application/vnd.github.raw';
@@ -149,7 +158,7 @@ export async function apply(client, { githubToken, fetchFn = fetch, log = consol
   if (updated.agent.version !== newAgent.version) problems.push('the schedule is on an old agent version');
   if (modelId(newAgent) !== MODEL) problems.push('the model did not change');
   if (newAgent.system?.trim() !== system.trim()) problems.push('the instructions did not change');
-  if (updated.schedule?.expression !== SCHEDULE.expression) problems.push('the schedule is wrong');
+  if (updated.schedule?.expression !== SCHEDULE.expression || updated.schedule?.timezone !== SCHEDULE.timezone) problems.push('the schedule is wrong');
   if (problems.length) {
     throw new Error(`The live settings are wrong: ${problems.join('; ')}. Stop it with: node scripts/frontier-monitor.mjs pause`);
   }

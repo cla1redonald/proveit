@@ -14,12 +14,12 @@ import { AGENT_ID, BUDGET, DEPLOYMENT_ID, MODEL, REPO, apply, status, test as te
 const patLike = ['github', 'pat', 'example'].join('_')
 const instructions = 'Use scripts/frontier_pr.py'
 
-function fakeClaude({ others = [], credentials = 1, ignoreBudget = false } = {}) {
+function fakeClaude({ others = [], credentials = 1, ignoreBudget = false, timezone = 'UTC' } = {}) {
   const writes = []
   const agent = { id: AGENT_ID, version: 4, model: { id: 'claude-sonnet-5' }, system: 'old' }
   const live = {
     id: DEPLOYMENT_ID, status: 'active', archived_at: null, agent: { version: 4 }, vault_ids: ['v1'], budget: null,
-    schedule: { expression: '0 5 1,15 * *', timezone: 'UTC', upcoming_runs_at: ['2027-01-01T05:00:00Z'] },
+    schedule: { expression: '0 5 1,15 * *', timezone, upcoming_runs_at: ['2027-01-01T05:00:00Z'] },
   }
   const list = (items) => (async function* pages() { yield* items })()
   const client = { beta: {
@@ -58,8 +58,8 @@ function fakeClaude({ others = [], credentials = 1, ignoreBudget = false } = {})
   return { client, writes, live }
 }
 
-const fakeGitHub = ({ push = true, text = instructions } = {}) => async (url) => (
-  new Response(url.endsWith(REPO) ? JSON.stringify({ permissions: { push } }) : text, {
+const fakeGitHub = ({ push = true, openPrs = true, text = instructions } = {}) => async (url, init = {}) => (
+  init.method === 'POST' ? new Response('{}', { status: openPrs ? 422 : 403 }) : new Response(url.endsWith(REPO) ? JSON.stringify({ permissions: { push } }) : text, {
     headers: { 'github-authentication-token-expiration': '2027-12-26 00:00:00 UTC' },
   }))
 
@@ -87,6 +87,7 @@ test('apply changes nothing when a check fails', async () => {
   const cases = [
     ['a broad GitHub login', {}, { githubToken: 'gho_example' }, /not a fine-grained/],
     ['a read-only token', {}, { fetchFn: fakeGitHub({ push: false }) }, /cannot write/],
+    ['a token that cannot open PRs', {}, { fetchFn: fakeGitHub({ openPrs: false }) }, /Pull requests: read and write/],
     ['an unmerged PR', {}, { fetchFn: fakeGitHub({ text: 'the old instructions' }) }, /Merge the PR first/],
     ['a second active schedule', { others: [{ id: 'depl_other', status: 'active' }] }, {}, /depl_other/],
     ['two stored tokens', { credentials: 2 }, {}, /found 2/],
@@ -98,9 +99,11 @@ test('apply changes nothing when a check fails', async () => {
   }
 })
 
-test('apply fails loudly if the cap did not stick', async () => {
+test('apply fails loudly if the cap or timezone did not stick', async () => {
   const { client } = fakeClaude({ ignoreBudget: true })
   await assert.rejects(apply(client, { githubToken: patLike, fetchFn: fakeGitHub(), log() {} }), /the cap is not set/)
+  const wrongZone = fakeClaude({ timezone: 'America/New_York' })
+  await assert.rejects(apply(wrongZone.client, { githubToken: patLike, fetchFn: fakeGitHub(), log() {} }), /the schedule is wrong/)
 })
 
 test('a test run will not start without the cap, and reports its cost', async () => {
@@ -110,6 +113,7 @@ test('a test run will not start without the cap, and reports its cost', async ()
   live.budget = BUDGET
   const out = recorder()
   await testRun(client, { log: out.log, wait: 1 })
+  assert.deepEqual(writes, [['run']])
   assert.match(out.text(), /Finished: idle \(end_turn\)\. Cost: \$2\.31\nPR updated/)
 })
 
@@ -222,6 +226,11 @@ test('a merged PR is not reopened: the next run gets a new branch', () => {
   assert.match(ok(run('start')), new RegExp(`auto-${today}-2, from main`))
 })
 
+test('it starts from a checkout that has no record of the remote branches', () => {
+  git(work, 'update-ref', '-d', 'refs/remotes/origin/main')
+  assert.match(ok(run('start')), /^NEW[^]*version 6/)
+})
+
 test('a fork using the same branch name is ignored', () => {
   setPrs([{ number: 7, state: 'open', html_url: 'x', head: { ref: 'frontier-scan/auto-x', repo: { full_name: 'someone/proveit' } } }])
   assert.match(ok(run('start')), /^NEW/)
@@ -253,6 +262,24 @@ test('it refuses status changes, other files, a lost section, an empty update an
   stopped(save('Other file'), /agents\.md/)
   assert.deepEqual(prs(), [])
   assert.equal(git(remote, 'branch', '--list', 'frontier-scan/*'), '')
+})
+
+test('committing first does not get round the checks', () => {
+  ok(run('start'))
+  edit({ state: 'Closed' }); git(work, 'commit', '-qam', 'sneaky status')
+  stopped(save('Status'), /statuses changed/)
+  edit({ price: '$5 / $25' })
+  writeFileSync(join(work, 'agents.md'), 'x'); git(work, 'add', '-A'); git(work, 'commit', '-qm', 'sneaky file')
+  stopped(save('Other file'), /agents\.md/)
+  assert.deepEqual(prs(), [])
+  stopped(run('start'), /never pushed/)
+})
+
+test('a failed label is added by the next save', () => {
+  ok(run('start')); edit({ price: '$5 / $25' }); ok(save('First update'))
+  setPrs(prs().map((pr) => ({ ...pr, labels: [] })))
+  ok(save('First update'))
+  assert.equal(prs()[0].labels.length, 3)
 })
 
 test('the real snapshot passes the checks the helper makes', () => {
