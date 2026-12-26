@@ -222,8 +222,9 @@ const VERIFY_SCHEMA = {
       type: 'array',
       items: {
         type: 'object',
-        required: ['claim', 'supported'],
+        required: ['evidence_number', 'claim', 'supported'],
         properties: {
+          evidence_number: { type: 'integer', minimum: 1, description: 'Position of the claim in the evidence list, starting at 1.' },
           claim: { type: 'string' },
           supported: { type: 'string', enum: ['yes', 'partial', 'no'], description: 'Does the cited source actually support the claim?' },
           note: { type: 'string' },
@@ -244,47 +245,88 @@ const swarm = await pipeline(
     if (!argument) return null
     return agent(
       `You are an INDEPENDENT skeptic verifying the "${angle.label}" agent's evidence for ProveIt — you did NOT write it, and you are not on its side. ` +
-      `For EACH evidence claim, judge whether its cited source actually supports it (open the source if you can). ` +
+      `For EACH evidence claim, return one check with its evidence_number (its position in the evidence list, starting at 1). Judge whether its cited source actually supports it (open the source if you can). Leave out any claim you did not check: it will be shown as not checked. ` +
       `Flag anything unsupported, mis-cited, or over-confident, and set verified_confidence to what the evidence honestly warrants (lower than the agent's self-rating if it oversold). ` +
       `This is the check that stops an angle grading its own homework.\n\n` +
       `THE ANGLE'S ARGUMENT:\n${JSON.stringify(argument, null, 2)}`,
       { label: `verify:${angle.key}`, phase: 'Verify', schema: VERIFY_SCHEMA, model: 'sonnet' }
-    ).then((verify) => ({ angle: angle.key, label: angle.label, argument, verify }))
+    ).catch(() => null) // a failed skeptic must not take the argument down with it: keep it, marked NOT VERIFIED
+      .then((verify) => ({ angle: angle.key, label: angle.label, argument, verify }))
   }
 )
 
-const results = swarm.filter(Boolean)
-log(`${results.length}/${selected.length} angles argued and independently verified.`)
+// Rule: anything nobody checked is marked, and never counts as verified.
+// An angle is verified only if its skeptic returned a score AND checked at least one of its claims.
+const results = swarm.filter(Boolean).map((r) => {
+  const checks = (r.argument.evidence || []).map((e, i) =>
+    (r.verify?.checks || []).find((c) => c.evidence_number === i + 1) || null)
+  return { ...r, checks, verified: Number.isInteger(r.verify?.verified_confidence) && checks.some(Boolean) }
+})
+const notVerified = results.filter((r) => !r.verified).map((r) => r.label)
+const didNotReturn = selected.filter((k) => !results.some((r) => r.angle === k)).map((k) => ANGLES[k].label)
+const gaps = [
+  notVerified.length ? `NOT VERIFIED (no usable skeptic check, self-rating only): ${notVerified.join(', ')}` : '',
+  didNotReturn.length ? `DID NOT RETURN (no argument, this view is missing): ${didNotReturn.join(', ')}` : '',
+].filter(Boolean)
 
-// --- Phase 3: synthesize from VERIFIED arguments. ---
-const synthesisMarkdown = await agent(
+log([`${results.length - notVerified.length}/${selected.length} angles independently verified.`, ...gaps].join(' '))
+
+// What the synthesis agent sees: the same marks the reader gets, so a self-rating cannot pass as a verified score.
+const synthesisInput = results.map((r) => ({
+  angle: r.label,
+  verified_confidence: r.verified ? r.verify.verified_confidence : 'NOT VERIFIED',
+  self_rated_confidence: r.argument.overall_confidence,
+  thesis: r.argument.thesis,
+  evidence: (r.argument.evidence || []).map((e, i) => ({ ...e, check: r.checks[i] || 'not checked' })),
+  risks: r.argument.risks,
+  confidence_reason: r.argument.confidence_reason,
+  flags: r.verify?.flags || [],
+}))
+
+// --- Phase 3: synthesize, weighting only VERIFIED confidence. ---
+const synthesis = results.length ? await agent(
   `You are the swarm SYNTHESIS agent for ProveIt. Question: '${question}'. ` +
-  `Below are ${results.length} angle arguments, each with an INDEPENDENT skeptic's verification (verified_confidence + flags). ` +
-  `Weight by the VERIFIED confidence, not the agents' self-ratings. Produce the synthesis markdown with these exact sections:\n` +
+  `Below are ${results.length} angle arguments. An INDEPENDENT skeptic checked ${results.length - notVerified.length} of them (verified_confidence, a check on each claim, flags). ` +
+  `Weight by the VERIFIED confidence, not the agents' self-ratings.\n\n` +
+  (gaps.length
+    ? `GAPS IN THIS RUN:\n${gaps.map((g) => `- ${g}`).join('\n')}\n` +
+      `Name every one of these angles in the Executive Summary and say what its gap means for the answer. ` +
+      `Never weight a NOT VERIFIED angle as if it were verified, and never present its self-rating as a verified score: write "NOT VERIFIED" in its table row. ` +
+      `Give each angle that did not return a "DID NOT RETURN" row and list it under missing perspectives. Do not guess what it would have said.\n\n`
+    : '') +
+  `A claim whose check is "not checked" was not reviewed by anyone: do not call it verified or list it under Key Evidence.\n\n` +
+  `Produce the synthesis markdown with these exact sections:\n` +
   `# Swarm Synthesis: [Question]\n## Executive Summary (2-3 paragraphs, balanced, confidence-weighted)\n` +
   `## Direct Contradictions (3-5: topic, what each side claims + verified confidence, resolution — which is more credible and why)\n` +
   `## Unsupported / Flagged Claims (pull from the skeptics' flags — which claims did not hold up)\n` +
-  `## Confidence-Weighted Recommendation (a clear position; a table of each angle with its VERIFIED confidence)\n` +
+  `## Confidence-Weighted Recommendation (a clear position; a table of each angle with its VERIFIED confidence, or NOT VERIFIED)\n` +
   `## Bias Check (absolute claims without nuance; echo-chamber risk if angles cite the same sources; missing perspectives)\n` +
   `## Key Evidence (5-10 strongest VERIFIED points, with sources)\n` +
   `## Impact on ProveIt Scores (Desirability / Viability / Feasibility: unchanged / raise to X / lower to X — and why)\n` +
   `## Next Steps (3-5 concrete actions to de-risk or validate)\n\n` +
-  `Return the complete markdown. VERIFIED ANGLE RESULTS:\n${JSON.stringify(results, null, 2)}`,
+  `Return the complete markdown. ANGLE RESULTS:\n${JSON.stringify(synthesisInput, null, 2)}`,
   { label: 'synthesize', phase: 'Synthesize', model: heavyModel }
-)
+) : null
+
+// Code states the gaps at the top of the synthesis itself, so they show even if the model leaves them out.
+const synthesisMarkdown = (gaps.length ? gaps.map((g) => `> **${g}**`).join('\n>\n') + '\n\n' : '') +
+  (synthesis || `# Swarm Synthesis: ${question}\n\nNo synthesis was produced. Do not change any scores from this run.`)
 
 // Code renders each angle file deterministically from the structured argument + verification.
 function renderAngleFile(r) {
-  const { argument: arg, verify: v } = r
-  const ev = (arg.evidence || []).map((e) => {
-    const check = (v?.checks || []).find((c) => c.claim === e.claim)
-    const mark = check ? ` _(verify: ${check.supported}${check.note ? ' — ' + check.note : ''})_` : ''
+  const { argument: arg, verify: v, checks, verified } = r
+  const ev = (arg.evidence || []).map((e, i) => {
+    const check = checks[i]
+    const mark = check ? ` _(verify: ${check.supported}${check.note ? ' — ' + check.note : ''})_` : ' _(verify: not checked)_'
     return `### ${e.title}\n- **Claim:** ${e.claim}\n- **Source:** ${e.source}\n- **Confidence:** ${e.confidence}/5${mark}`
   }).join('\n\n')
   const flags = (v?.flags || []).length ? `\n\n## Flagged by independent verification\n` + v.flags.map((f) => `- ${f}`).join('\n') : ''
+  const rating = verified
+    ? `**Self-rated ${arg.overall_confidence}/5** -> **Verified ${v.verified_confidence}/5**`
+    : `**NOT VERIFIED** (no usable skeptic check). Self-rated ${arg.overall_confidence}/5, by the angle's own agent only`
   return `# ${r.label}: ${question}\n\n## Thesis\n${arg.thesis}\n\n## Evidence\n${ev}\n\n## Risks to This Position\n` +
     (arg.risks || []).map((x) => `- ${x}`).join('\n') +
-    `\n\n## Overall Confidence\n**Self-rated ${arg.overall_confidence}/5** -> **Verified ${v?.verified_confidence ?? arg.overall_confidence}/5** — ${arg.confidence_reason || ''}${flags}\n`
+    `\n\n## Overall Confidence\n${rating} — ${arg.confidence_reason || ''}${flags}\n`
 }
 
 // Returned to the caller (the Phase 5 agent), which writes the files to the working dir.
@@ -294,5 +336,7 @@ return {
   composition: selected,
   angleFiles: Object.fromEntries(results.map((r) => [`swarm-[N]-${r.angle}.md`, renderAngleFile(r)])),
   synthesisFile: { 'swarm-[N]-synthesis.md': synthesisMarkdown },
-  confidenceTable: results.map((r) => ({ angle: r.label, self: r.argument.overall_confidence, verified: r.verify?.verified_confidence })),
+  confidenceTable: results.map((r) => ({ angle: r.label, self: r.argument.overall_confidence, verified: r.verified ? r.verify.verified_confidence : 'NOT VERIFIED' })),
+  notVerified,
+  didNotReturn,
 }

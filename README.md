@@ -270,7 +270,7 @@ Each contains: competitor landscape (active + dead + funded), market evidence (r
 
 ### `swarm-N-*.md` — Deep Dive output (if Phase 5 runs)
 
-Up to 10 angles — 6 defaults (Market Bull, Market Bear, Customer Impact, Technical Feasibility, Devil's Advocate, Defensibility) plus 4 default-on-conditional (GTM, Pricing, AI Commoditization, Regulatory). ProveIt shows the proposed lineup with per-agent reasoning, and the PM can remove any before it runs. It runs as a **dynamic workflow** (`scripts/swarm.workflow.mjs`): each angle argues (structured), an **independent skeptic verifies that angle's evidence** and sets a verified confidence (the self-grading fix), then a synthesis agent weights by *verified* — not self-rated — confidence and produces `swarm-N-synthesis.md` (executive summary, direct contradictions, bias check, score impact, next steps). A prose Task-tool fallback runs in sessions without the Workflow tool.
+Up to 10 angles — 6 defaults (Market Bull, Market Bear, Customer Impact, Technical Feasibility, Devil's Advocate, Defensibility) plus 4 default-on-conditional (GTM, Pricing, AI Commoditization, Regulatory). ProveIt shows the proposed lineup with per-agent reasoning, and the PM can remove any before it runs. It runs as a **dynamic workflow** (`scripts/swarm.workflow.mjs`): each angle argues (structured), an **independent skeptic verifies that angle's evidence** and sets a verified confidence (the self-grading fix), then a synthesis agent weights by *verified* — not self-rated — confidence and produces `swarm-N-synthesis.md` (executive summary, direct contradictions, bias check, score impact, next steps). If a skeptic returns nothing, that angle is marked NOT VERIFIED and its self-rating never stands in for a verified score; an angle that returns nothing is named as missing. A prose Task-tool fallback runs in sessions without the Workflow tool. It has no skeptic, so every angle there is marked NOT VERIFIED.
 
 ### `pre-mortem-N.md` — falsifiable kill criteria (Phase 6.5)
 
@@ -324,6 +324,7 @@ proveit/
 │   ├── openai-review.mjs           # Cross-model review (second-opinion model)
 │   ├── frontier-scan.workflow.mjs  # Dynamic workflow: refreshes the frontier snapshot (run on Max)
 │   ├── swarm.workflow.mjs          # Dynamic workflow: the Deep Dive swarm (fan-out → verify → synthesize)
+│   ├── swarm.workflow.test.mjs     # Free local test for the swarm (stubbed agents, no model calls)
 │   ├── deploy-frontier-agent.ts    # Creates/updates the frontier-scan Managed Agent object (NOT the schedule)
 │   ├── frontier-ma-deploy.mjs      # Creates/reconfigures the biweekly scheduled deployment (the cron)
 │   ├── frontier-ma-test.mjs        # Manual one-off Managed Agent test run (forces a draft PR)
