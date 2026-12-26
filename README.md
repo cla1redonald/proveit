@@ -245,7 +245,9 @@ cd ~/my-idea
 /proveit
 ```
 
-It reads `discovery.md`, checks what research has already been done, summarises where you left off, and picks up from there.
+It reads `discovery.md` and checks your kill dates first. If a bet's test was due and has no result, that's the opening question: what happened? A test you never ran doesn't count as a pass, and moving a date needs a reason, which is kept next to the old date. Then it summarises where you left off and names the one next job.
+
+`/proveit:dashboard` shows the next kill date for every idea and flags the overdue ones.
 
 ---
 
@@ -258,7 +260,7 @@ Every output is a standalone markdown file in your working directory — shareab
 Stays lightweight throughout the session:
 - Confidence scores (Desirability / Viability / Feasibility, updated after every phase)
 - Brain dump and discovery Q&A
-- **Live Bets** (added by Phase 6.5) — the 3 critical bets with calendar kill dates, glanceable any time
+- **Live Bets** (added by Phase 6.5) — the 3 critical bets and dated kill criteria in one table, each with a kill date, status and result. Checked every time you resume
 - Links to all research and swarm files
 - Kill signals (if any)
 - Recommendation
@@ -363,7 +365,7 @@ A few decisions worth knowing if you're evaluating the engineering:
 
 **Wave 3 produces real artefacts, not descriptions.** The experiment artefacts in `scenarios-N.md` are production-ready strings — landing page copy to paste into Webflow, interview scripts to paste into Calendly/Notion, pricing-test page copy, technical spike specs. The pm-facing Validation Playbook says "run a landing page test"; Wave 3 writes the test.
 
-**Pre-mortem produces calendar kill dates, not "things to validate".** The falsification tests in `pre-mortem-N.md` each have an explicit "kill date" and "pass criteria". The PM is committing in writing to a stop condition. This is Annie Duke's central point applied to product validation: people quit too late, not too early.
+**Pre-mortem produces calendar kill dates, not "things to validate".** The falsification tests in `pre-mortem-N.md` each have an explicit "kill date" and "pass criteria". The PM is committing in writing to a stop condition. This is Annie Duke's central point applied to product validation: people quit too late, not too early. `/proveit` checks those dates on every resume, so a missed one gets asked about.
 
 **The success metrics in `spec.md` come from the pre-mortem.** Engineering's leading indicators are the same conditions the PM is using as kill criteria. No metric divergence between strategy and delivery — a quiet but important property of the handoff bundle.
 

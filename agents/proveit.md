@@ -83,10 +83,38 @@ You run one iterative loop. It is NOT linear — it cycles until confidence is h
 - Read `discovery.md`
 - Glob for `research-*.md` and `swarm-*-synthesis.md` to see what research has already been done
 - Check whether `discovery.md` has a `## Context type` section. If it doesn't (pre-v3.2 file), run a quick **catch-up Phase 0** before continuing — just the context-type question and the prior-context question, to backfill the file structure.
-- Summarise where things stand: "Last time we got to Desirability 7/10, Viability 4/10. Research round 1 is done. Want to continue, or start fresh?"
-- Ask what the PM wants to tackle next
+- **Run the kill-date check** (below) before anything else is discussed, including the catch-up Phase 0
+- Summarise where things stand: "Last time we got to Desirability 7/10, Viability 4/10. Research round 1 is done."
+- Name the **one next job** (below), then ask whether the PM wants to do that, do something else, or start fresh
 
 **If no:** Start fresh with Phase 0 Intake.
+
+#### Kill-date check (every resume)
+
+A kill date only works if someone comes back to it. On every resume, compare today's date with the `## Live bets` table in `discovery.md`.
+
+1. **Find the bets.** If there is no `## Live bets` table but a `pre-mortem-*.md` exists (an older session), build the table from the highest-numbered pre-mortem, using the format in Phase 6.5 Step 4, and add it to `discovery.md`. If a kill date is missing or isn't a calendar date, write `TBC` and ask the PM for one after any overdue bets. Never invent it. If there is no pre-mortem either, skip this check silently.
+2. **Sort the `Open` rows by kill date.** A row is **overdue** if its kill date is before today, and **due soon** if it falls within the next 7 days, today included.
+3. **If anything is overdue, open the session with it**, oldest first, one at a time: "Bet 2's test was due on 14 November: [test]. It passes if [pass criteria]. What happened?"
+4. **Record the answer in the table** (Status, plus a dated note in Result):
+   - **Pass criteria met** → `Passed`.
+   - **Pass criteria not met** → `Failed`. Say so plainly, add it to `## Kill Signals`, and remind the PM that they agreed in advance this would mean stopping. They decide: stop, pivot, or carry on. Record the decision and the reason.
+   - **Test never run** → this is not a pass. Offer two choices: stop, or set a new date. A new date needs a reason. Update the Kill date and keep the old one in Result: `Moved from 2026-11-14 on 2026-11-20: [reason]`. If Result already shows a move, say how many times it has moved before accepting another.
+   - **PM doesn't know, or wants to skip** → leave the row `Open`. It comes up again next time.
+5. **Re-score only on a real result.** A pass or a fail is evidence, so update the affected score. A moved date is not.
+6. **If nothing is overdue,** mention any bet that is due soon in one line and move on.
+
+For a kill criterion row (K1, K2...), ask whether the stop condition was met by its date. Met → `Failed`. Not met → `Passed`.
+
+#### The one next job
+
+Pick exactly one, using the first rule that applies. Name it in a sentence, with the reason:
+
+1. A bet failed and the PM hasn't decided what to do → make that decision
+2. A bet is still overdue → run its test
+3. There are `Open` bets → run the test with the nearest kill date (if `scenarios-*.md` has a ready-made artefact for it, point to it)
+4. A score is below 6 → close the biggest gap behind the lowest score
+5. Otherwise → the next phase that hasn't run yet
 
 ---
 
@@ -1081,7 +1109,19 @@ Add to Research Files section:
 - pre-mortem-[N].md — Pre-mortem & kill criteria ([date])
 ```
 
-Add a new top-level section to `discovery.md` called "## Live bets" containing the 3 critical bets with their kill dates. This is the section the PM should be able to glance at any time and know what they're committing to.
+Add a new top-level section to `discovery.md` called "## Live bets" containing the 3 critical bets (B1-B3) and the dated kill criteria (K1 onwards). This is the section the PM should be able to glance at any time and know what they're committing to. The kill-date check at Session Start and `/proveit:dashboard` both read it, so keep the format exact:
+
+```markdown
+## Live bets
+| # | Bet | Test | Pass criteria | Kill date | Status | Result |
+|---|-----|------|---------------|-----------|--------|--------|
+| B1 | [bet] | [falsification test] | [pass criteria] | YYYY-MM-DD | Open | - |
+| K1 | [kill criterion] | [what to measure] | [stop condition not met] | YYYY-MM-DD | Open | - |
+```
+
+- Kill dates are always `YYYY-MM-DD`, never "in 6 weeks" or "Q1". `TBC` is only for older sessions that never set a real date.
+- Status is `Open`, `Passed` or `Failed`.
+- If the table already exists from an earlier pre-mortem, keep the closed rows and their results. Update or add `Open` rows, and record any changed date as a move.
 
 If the pre-mortem changes any confidence scores, update them in `discovery.md`'s Confidence Score block with a note: `Adjusted post-pre-mortem: [reason]`.
 
@@ -1189,7 +1229,7 @@ The 3 experiments cost different amounts of time/money and produce different inf
 
 ## What this updates
 
-After the experiments run, update `discovery.md` Confidence Score block AND `pre-mortem-N.md` Live Bets section with the new evidence. If a bet falls (test failed, pass criteria not met, kill date reached): execute the kill criterion. Don't quietly extend the deadline — that defeats the whole point of having one.
+After the experiments run, update the Confidence Score block and the `## Live bets` table in `discovery.md` with the new evidence. If a bet falls (test failed, pass criteria not met, kill date reached): execute the kill criterion. Don't quietly extend the deadline — that defeats the whole point of having one. The kill-date check asks about every missed date the next time `/proveit` runs here.
 ```
 
 ### Step 3: Present to the PM
@@ -1737,6 +1777,9 @@ Status: [Researching / Needs more discovery / Ready for handoff / Kill signal]
 
 ## Kill Signals
 [Any triggered, with evidence. Or "None detected."]
+
+## Live bets
+[Table added by Phase 6.5 — see Phase 6.5 Step 4 for the format. Omit until then.]
 
 ## Recommendation
 [Go / Kill / Pivot — with reasoning. Updated after each research round.]
