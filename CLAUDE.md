@@ -73,6 +73,7 @@ proveit/
 │   ├── openai-review.mjs           # Cross-model review (second-opinion model)
 │   ├── frontier-scan.workflow.mjs  # Dynamic workflow: refreshes the frontier snapshot (run on Max)
 │   ├── swarm.workflow.mjs          # Dynamic workflow: the Deep Dive swarm (fan-out → verify → synthesize)
+│   ├── swarm.workflow.test.mjs     # Free local test for the swarm (stubbed agents, no model calls)
 │   ├── deploy-frontier-agent.ts    # Creates/updates the Managed Agent object (not the schedule)
 │   ├── frontier-ma-deploy.mjs      # Creates/reconfigures the biweekly scheduled deployment (the cron)
 │   ├── frontier-ma-test.mjs        # Manual one-off Managed Agent test run (forces a draft PR)

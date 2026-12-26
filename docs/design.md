@@ -221,6 +221,8 @@ After every findings review, ProveIt offers to go deeper. It reads the actual fi
 
 **Run as a dynamic workflow (v3.7)** — the confirmed composition runs through `scripts/swarm.workflow.mjs`: each angle argues (structured), an **independent skeptic verifies that angle's evidence** and sets a `verified_confidence` (so no angle grades its own homework), and synthesis weights by *verified* — not self-rated — confidence. Code enforces completeness (every confirmed angle runs) and determinism. A prose Task-tool spawn is kept as a fallback for sessions without the Workflow tool. The implementation lives in `scripts/swarm.workflow.mjs`.
 
+**Anything nobody checked is marked, and never counts as verified.** An angle counts as verified only if its skeptic returned a score and checked at least one of its claims. Otherwise its file reads NOT VERIFIED, with the self-rating labelled as a self-rating. Claims the skeptic skipped read "not checked". An angle that returns no argument is named as missing. The synthesis prompt gets both lists, code prints them at the top of the synthesis file, and the workflow returns them as `notVerified` and `didNotReturn`. The prose fallback has no skeptic, so every angle there is NOT VERIFIED. `node --test scripts/swarm.workflow.test.mjs` covers this with stubbed agents, at no cost.
+
 | Agent | File | Mandate | Tier | Anchored by |
 |-------|------|---------|------|-------------|
 | Market Bull | `swarm-N-market-bull.md` | Strongest case for opportunity | Default | Sean Ellis (PMF survey), Reid Hoffman (network effects), Brian Chesky (founder mode) |

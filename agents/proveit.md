@@ -603,6 +603,8 @@ The opt-out preview is the user's one chance to trim before tokens are spent. Af
 
 The workflow fans out one agent per angle, has an **independent skeptic verify each angle's evidence** (the self-grading fix the prose swarm lacked), synthesises from the verified arguments, and **returns** rendered markdown: `angleFiles` (one per angle) and `synthesisFile`. Write each to the working directory, replacing `[N]` with the round number from Step 2. Synthesis is already produced — skip the separate synthesis spawn below.
 
+> **Anything nobody checked is marked, and never counts as verified.** The workflow also returns `notVerified` (angles with no usable skeptic check) and `didNotReturn` (angles that produced no argument). If either list has entries, name those angles to the PM when you present the synthesis, and don't raise a score on the strength of an unverified angle. The fallback below has no skeptic, so there every angle is NOT VERIFIED.
+
 **Fallback — no Workflow tool in this session.** If the Workflow tool isn't available, fall back to the original parallel Task-tool spawn described below. The workflow's `ANGLES` prompts are mirrored verbatim from the agent prompts in this file — keep the two in sync.
 
 ---
@@ -869,7 +871,7 @@ Date: [date]
 [2-3 risks the agent acknowledges to its own argument]
 
 ## Overall Confidence
-**[1-5]** — [one sentence why]
+**NOT VERIFIED** (no skeptic check). Self-rated [1-5]/5: [one sentence why]
 ```
 
 ### Step 4 (fallback only): Wait, then spawn synthesis
@@ -880,7 +882,9 @@ Once all agents complete, spawn a single synthesis agent. `model: "sonnet"`, `su
 
 Pass it:
 - The swarm question
-- Contents of all 5 swarm agent files
+- Contents of every swarm agent file that was written
+- The names of any chosen angles that did not return a file
+- This rule: "No skeptic checked these angles, so every one is NOT VERIFIED. Say so in the Executive Summary, treat the ratings as self-ratings only, and never call a claim or a score verified. Name every angle that did not return and list it under missing perspectives. Do not guess what it would have said."
 - Contents of `discovery.md` and `LATEST_RESEARCH` (the highest-numbered `research-*.md` file — for context on what was already known)
 - Path to write: `swarm-[N]-synthesis.md`
 
@@ -912,11 +916,10 @@ Date: [date]
 
 | Agent | Self-rated confidence |
 |-------|-----------------------|
-| Market Bull | [1-5] |
-| Market Bear | [1-5] |
-| Customer Impact | [1-5] |
-| Technical Feasibility | [1-5] |
-| Devil's Advocate | [1-5] |
+| [one row for each chosen angle that wrote a file] | [1-5] |
+| [one row for each chosen angle with no file] | DID NOT RETURN |
+
+All angles: NOT VERIFIED (no skeptic check in this mode).
 
 **Weighted view:** [how confidence levels inform recommendation]
 
@@ -939,7 +942,7 @@ Date: [date]
 
 ### Step 5: ProveIt reads synthesis and updates scores
 
-Read `swarm-[N]-synthesis.md`. Update confidence scores in `discovery.md` based on the synthesis impact assessment. Present updated scores to the PM with reasoning.
+Read `swarm-[N]-synthesis.md`. Update confidence scores in `discovery.md` based on the synthesis impact assessment. Present updated scores to the PM with reasoning, naming any angle that was NOT VERIFIED or did not return.
 
 Update `discovery.md` to reference the new swarm files:
 ```
