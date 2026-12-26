@@ -245,7 +245,7 @@ const swarm = await pipeline(
     if (!argument) return null
     return agent(
       `You are an INDEPENDENT skeptic verifying the "${angle.label}" agent's evidence for ProveIt — you did NOT write it, and you are not on its side. ` +
-      `For EACH evidence claim, return one check with its evidence_number (its position in the evidence list, starting at 1) and the claim copied word for word. Judge whether its cited source actually supports it (open the source if you can). Leave out any claim you did not check: it will be shown as not checked. ` +
+      `For EACH evidence claim, return one check with its evidence_number (its position in the evidence list, starting at 1) and the claim copied word for word (a check whose number and text do not match is thrown away). Judge whether its cited source actually supports it (open the source if you can). Leave out any claim you did not check: it will be shown as not checked. ` +
       `Flag anything unsupported, mis-cited, or over-confident, and set verified_confidence to what the evidence honestly warrants (lower than the agent's self-rating if it oversold). ` +
       `This is the check that stops an angle grading its own homework.\n\n` +
       `THE ANGLE'S ARGUMENT:\n${JSON.stringify(argument, null, 2)}`,
@@ -255,13 +255,12 @@ const swarm = await pipeline(
   }
 )
 
-// Pair each claim with its check by number. A check whose text is a different claim's is misnumbered, so it is dropped:
-// better "not checked" than a pass on the wrong claim. Same if two checks give one claim different answers.
+// A check counts for a claim only if its number AND its text match (ignoring case, spacing and punctuation).
+// Anything else is dropped: better "not checked" than a pass on the wrong claim. Same if two checks disagree on one claim.
 function matchChecks(evidence, checks) {
-  const norm = (text) => String(text).trim().replace(/\s+/g, ' ').toLowerCase()
-  const claims = evidence.map((e) => norm(e.claim))
-  return claims.map((claim, i) => {
-    const mine = checks.filter((c) => c.evidence_number === i + 1 && (norm(c.claim) === claim || !claims.includes(norm(c.claim))))
+  const norm = (text) => String(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  return evidence.map((e, i) => {
+    const mine = checks.filter((c) => c.evidence_number === i + 1 && norm(c.claim) === norm(e.claim))
     return mine.length && mine.every((c) => c.supported === mine[0].supported) ? mine[0] : null
   })
 }
