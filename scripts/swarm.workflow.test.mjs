@@ -87,7 +87,7 @@ test('skeptic gives a score but checks no claim: angle is NOT VERIFIED', async (
 })
 
 test('skeptic skips one claim: only that claim is marked, for the reader and the synthesis', async () => {
-  const r = await run({ 'verify:market-bull': { checks: [{ evidence_number: 1, claim: 'reworded', supported: 'partial' }], verified_confidence: 2 } })
+  const r = await run({ 'verify:market-bull': { checks: [{ evidence_number: 1, claim: 'market-bull claim 1', supported: 'partial' }], verified_confidence: 2 } })
   assert.match(bull(r), /Verified 2\/5/)
   assert.equal(bull(r).match(/verify: partial/g)?.length, 1)
   assert.equal(bull(r).match(/verify: not checked/g)?.length, 1)
@@ -95,6 +95,49 @@ test('skeptic skips one claim: only that claim is marked, for the reader and the
   assert.doesNotMatch(r.prompts.synthesize, /a check on each claim[,)]/)
   assert.match(r.prompts.synthesize, /checked at least one claim in 2 of them/)
   assert.deepEqual(r.out.notVerified, [])
+})
+
+// The mark printed under each of Market Bull's claims, in order.
+const marks = (r) => [1, 2].map((n) =>
+  bull(r).split(`market-bull claim ${n}\n`)[1].split('\n#')[0].match(/_\(verify: ([a-z ]+)/)[1])
+const check = (evidence_number, claim, supported) => ({ evidence_number, claim: `market-bull claim ${claim}`, supported })
+const withChecks = (...checks) => run({ 'verify:market-bull': { checks, verified_confidence: 4 } })
+
+test('each check lands on its own claim, whatever order they come in', async () => {
+  const r = await withChecks(check(2, 2, 'no'), check(1, 1, 'yes'))
+  assert.deepEqual(marks(r), ['yes', 'no'])
+})
+
+test('number and claim text disagree: the check is not trusted', async () => {
+  const r = await withChecks(check(1, 2, 'yes'))
+  assert.deepEqual(marks(r), ['not checked', 'not checked'])
+  assertBullNotVerified(r)
+})
+
+test('reworded claim: the check is not trusted, but case, spacing and outer quotes do not matter', async () => {
+  const reworded = { evidence_number: 1, claim: 'something else entirely', supported: 'yes' }
+  const sameWords = { evidence_number: 2, claim: '"Market-Bull  claim 2."', supported: 'yes' }
+  assert.deepEqual(marks(await withChecks(reworded, sameWords)), ['not checked', 'yes'])
+})
+
+test('a sign that changes the meaning is not ignored', async () => {
+  const argue = { ...argument('market-bull'), evidence: [{ title: 'P', claim: 'market-bull claim > 5%', source: 's', confidence: 5 }] }
+  const marked = async (claim) => bull(await run({
+    'argue:market-bull': argue,
+    'verify:market-bull': { checks: [{ evidence_number: 1, claim, supported: 'yes' }], verified_confidence: 4 },
+  })).match(/_\(verify: ([a-z ]+)/)[1]
+  assert.equal(await marked('market-bull claim < 5%'), 'not checked')
+  assert.equal(await marked('market-bull claim > 5%'), 'yes')
+})
+
+test('one misnumbered check does not spoil the good one, in any order', async () => {
+  assert.deepEqual(marks(await withChecks(check(1, 2, 'no'), check(1, 1, 'yes'))), ['yes', 'not checked'])
+  assert.deepEqual(marks(await withChecks(check(1, 1, 'yes'), check(1, 2, 'no'))), ['yes', 'not checked'])
+})
+
+test('two checks give one claim different answers: neither is trusted', async () => {
+  const r = await withChecks(check(1, 1, 'yes'), check(1, 1, 'no'), check(2, 2, 'yes'))
+  assert.deepEqual(marks(r), ['not checked', 'yes'])
 })
 
 test('angle returns nothing: it is named as missing everywhere', async () => {

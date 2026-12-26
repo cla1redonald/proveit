@@ -225,7 +225,7 @@ const VERIFY_SCHEMA = {
         required: ['evidence_number', 'claim', 'supported'],
         properties: {
           evidence_number: { type: 'integer', minimum: 1, description: 'Position of the claim in the evidence list, starting at 1.' },
-          claim: { type: 'string' },
+          claim: { type: 'string', description: 'The claim, copied word for word from the evidence list.' },
           supported: { type: 'string', enum: ['yes', 'partial', 'no'], description: 'Does the cited source actually support the claim?' },
           note: { type: 'string' },
         },
@@ -245,7 +245,7 @@ const swarm = await pipeline(
     if (!argument) return null
     return agent(
       `You are an INDEPENDENT skeptic verifying the "${angle.label}" agent's evidence for ProveIt — you did NOT write it, and you are not on its side. ` +
-      `For EACH evidence claim, return one check with its evidence_number (its position in the evidence list, starting at 1). Judge whether its cited source actually supports it (open the source if you can). Leave out any claim you did not check: it will be shown as not checked. ` +
+      `For EACH evidence claim, return one check with its evidence_number (its position in the evidence list, starting at 1) and the claim copied word for word (a check whose number and text do not match is thrown away). Judge whether its cited source actually supports it (open the source if you can). Leave out any claim you did not check: it will be shown as not checked. ` +
       `Flag anything unsupported, mis-cited, or over-confident, and set verified_confidence to what the evidence honestly warrants (lower than the agent's self-rating if it oversold). ` +
       `This is the check that stops an angle grading its own homework.\n\n` +
       `THE ANGLE'S ARGUMENT:\n${JSON.stringify(argument, null, 2)}`,
@@ -255,11 +255,21 @@ const swarm = await pipeline(
   }
 )
 
+// A check counts for a claim only if its number AND its text match (ignoring case, spacing, quote style and a final full stop).
+// Anything else is dropped: better "not checked" than a pass on the wrong claim. Same if two checks disagree on one claim.
+function matchChecks(evidence, checks) {
+  const norm = (text) => String(text).toLowerCase().replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
+    .replace(/\s+/g, ' ').replace(/^[ "']+|[ "'.]+$/g, '')
+  return evidence.map((e, i) => {
+    const mine = checks.filter((c) => c.evidence_number === i + 1 && norm(c.claim) === norm(e.claim))
+    return mine.length && mine.every((c) => c.supported === mine[0].supported) ? mine[0] : null
+  })
+}
+
 // Rule: anything nobody checked is marked, and never counts as verified.
 // An angle is verified only if its skeptic returned a score AND checked at least one of its claims.
 const results = swarm.filter(Boolean).map((r) => {
-  const checks = (r.argument.evidence || []).map((e, i) =>
-    (r.verify?.checks || []).find((c) => c.evidence_number === i + 1) || null)
+  const checks = matchChecks(r.argument.evidence || [], r.verify?.checks || [])
   return { ...r, checks, verified: Number.isInteger(r.verify?.verified_confidence) && checks.some(Boolean) }
 })
 const notVerified = results.filter((r) => !r.verified).map((r) => r.label)
