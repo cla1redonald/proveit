@@ -831,7 +831,7 @@ ALLOWED_ORIGIN=https://your-custom-domain.com
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
 
-Fonts are loaded via `next/font/google` (self-hosted at build time) rather than a CSS `@import` from `fonts.googleapis.com`, which would require relaxing `style-src` and `font-src` in the CSP.
+Fonts are loaded via `next/font/local` from files in `src/app/fonts/` rather than a CSS `@import` from `fonts.googleapis.com`, which would require relaxing `style-src` and `font-src` in the CSP.
 
 ### Environment Variables
 
@@ -909,11 +909,11 @@ No other secrets. No database credentials. No third-party API keys.
 **Rejected:** Convention-only separation.
 **Rationale:** Next.js will bundle server-only modules into the client bundle if accidentally imported from a Client Component. The `server-only` package throws a build-time error if this happens — it is a hard guardrail, not a convention.
 
-### Decision 8: `next/font/google` over CSS `@import`
+### Decision 8: `next/font/local` over `next/font/google` and CSS `@import`
 
-**Chosen:** `next/font/google` in `layout.tsx` for Inter and JetBrains Mono.
-**Rejected:** `@import url('https://fonts.googleapis.com/...')` in `globals.css`.
-**Rationale:** A CSS `@import` from an external origin requires relaxing `style-src` and `font-src` in the CSP to allow `fonts.googleapis.com` and `fonts.gstatic.com`. `next/font/google` downloads and self-hosts fonts at build time, serving them from the same origin — no CSP changes required.
+**Chosen:** `next/font/local` in `src/app/fonts/index.ts` for Playfair Display and Fira Code, with the font files alongside it.
+**Rejected:** `next/font/google`; `@import url('https://fonts.googleapis.com/...')` in `globals.css`.
+**Rationale:** A CSS `@import` from an external origin requires relaxing `style-src` and `font-src` in the CSP to allow `fonts.googleapis.com` and `fonts.gstatic.com`. `next/font/google` avoids that but downloads the fonts during every build, and builds failed when Google returned a font URL format that Turbopack could not parse. Local files are served from the same origin, need no CSP change and keep the build off the network.
 
 ### Decision 9: Conditional research phase
 
