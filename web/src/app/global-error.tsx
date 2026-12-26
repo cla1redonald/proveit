@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { captureException } from "@/lib/posthog";
+import { playfair } from "./fonts";
 
 /**
  * Root-level error boundary (Next.js App Router).
@@ -23,7 +24,7 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html lang="en">
+    <html lang="en" className={playfair.variable}>
       <body
         style={{
           margin: 0,
@@ -42,7 +43,7 @@ export default function GlobalError({
           <h1
             style={{
               margin: "0 0 16px",
-              fontFamily: "'Playfair Display', Georgia, serif",
+              fontFamily: "var(--font-playfair), Georgia, serif",
               fontSize: 24,
               fontWeight: 500,
               color: "#111a24",

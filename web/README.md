@@ -165,7 +165,8 @@ web/
 │   │   ├── page.tsx              # Home — entry-point cards (no idea input)
 │   │   ├── globals.css           # ProveIt vars mapped onto Roami tokens
 │   │   ├── roami-tokens.css      # Vendored Roami Design System tokens
-│   │   ├── layout.tsx            # Loads Playfair Display + Fira Code
+│   │   ├── layout.tsx            # Loads Playfair Display + Fira Code from fonts/
+│   │   ├── fonts/                # Font files (latin subset) + their OFL licences
 │   │   ├── fast/                 # /fast — Fast Check
 │   │   ├── validate/             # /validate — Full Validation
 │   │   └── api/
@@ -218,6 +219,8 @@ A few non-obvious decisions worth knowing before touching the code:
 **Client IP detection trusts `x-real-ip` first, then the LAST entry of `x-forwarded-for`.** Never the first entry of `x-forwarded-for` — that's user-controlled and trivially spoofed. The last entry is the address Vercel's edge actually saw.
 
 **Roami Design System.** The palette and typography are vendored from `@roami/design-system` v1.1.0 into `src/app/roami-tokens.css`. The existing ProveIt CSS variable names (`--bg-base`, `--text-primary`, `--color-accent`) are preserved and now resolve to Roami values, so component code is unchanged. Playfair Display is used for the wordmark and the home hero; system-ui for body and UI; Fira Code is reserved for genuinely technical content (search-query echoes, code blocks).
+
+**Fonts are kept in the repo.** Playfair Display and Fira Code load through `next/font/local` from `src/app/fonts/`, so a build makes no request to Google Fonts. The files are the variable latin subsets that Google Fonts serves, under the SIL Open Font License (`*-OFL.txt`, next to the files). Characters outside the latin subset use the fallback fonts. Use the fonts through `--font-display` and `--font-mono`: `next/font/local` renames the families, so a literal `'Playfair Display'` in a style will not match. Don't switch back to `next/font/google`: its builds failed when Google returned a font URL format that Turbopack in Next 16.3.0 could not parse.
 
 **Analytics and error tracking via PostHog.** Browser analytics, autocapture, page tracking, and client exception capture start only after the visitor opts in through the consent banner. Server-side errors and business events are disabled unless `POSTHOG_SERVER_ENABLED=true` is explicitly set. **PII discipline:** the user's idea text, chat content, and email addresses are not intentionally passed to PostHog; captures are restricted to route metadata, error type, and other non-content context. See the public [privacy notice](/privacy) for the data flow and consent controls. Source maps are uploaded automatically when the PostHog build credentials are present; maps are deleted from `.next/static` after upload.
 
