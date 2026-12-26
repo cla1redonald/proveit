@@ -286,7 +286,7 @@ const synthesisInput = results.map((r) => ({
 // --- Phase 3: synthesize, weighting only VERIFIED confidence. ---
 const synthesis = results.length ? await agent(
   `You are the swarm SYNTHESIS agent for ProveIt. Question: '${question}'. ` +
-  `Below are ${results.length} angle arguments. An INDEPENDENT skeptic checked ${results.length - notVerified.length} of them (verified_confidence, a check on each claim, flags). ` +
+  `Below are ${results.length} angle arguments. An INDEPENDENT skeptic checked at least one claim in ${results.length - notVerified.length} of them (verified_confidence, flags, and a check on each claim it looked at). ` +
   `Weight by the VERIFIED confidence, not the agents' self-ratings.\n\n` +
   (gaps.length
     ? `GAPS IN THIS RUN:\n${gaps.map((g) => `- ${g}`).join('\n')}\n` +

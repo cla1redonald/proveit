@@ -92,6 +92,8 @@ test('skeptic skips one claim: only that claim is marked, for the reader and the
   assert.equal(bull(r).match(/verify: partial/g)?.length, 1)
   assert.equal(bull(r).match(/verify: not checked/g)?.length, 1)
   assert.equal(r.prompts.synthesize.match(/"check": "not checked"/g)?.length, 1)
+  assert.doesNotMatch(r.prompts.synthesize, /a check on each claim[,)]/)
+  assert.match(r.prompts.synthesize, /checked at least one claim in 2 of them/)
   assert.deepEqual(r.out.notVerified, [])
 })
 

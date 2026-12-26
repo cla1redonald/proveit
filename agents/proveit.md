@@ -916,13 +916,8 @@ Date: [date]
 
 | Agent | Self-rated confidence |
 |-------|-----------------------|
-| Market Bull | [1-5] |
-| Market Bear | [1-5] |
-| Customer Impact | [1-5] |
-| Technical Feasibility | [1-5] |
-| Devil's Advocate | [1-5] |
-| [every other angle that ran] | [1-5] |
-| [any angle with no file] | DID NOT RETURN |
+| [one row for each chosen angle that wrote a file] | [1-5] |
+| [one row for each chosen angle with no file] | DID NOT RETURN |
 
 All angles: NOT VERIFIED (no skeptic check in this mode).
 
