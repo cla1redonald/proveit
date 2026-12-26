@@ -62,10 +62,12 @@ _Sources: [Anthropic: Opus 5.6 and Sonnet 5.6](https://www.anthropic.com/claude-
 
 ---
 
-## 2. Capability frontier: what the model layer now does as a default
+## 2. Capability frontier: what the labs now ship themselves
 
-These are the capabilities a PM can no longer treat as a differentiator, because a frontier model
-ships them out of the box. **If an idea's core value is on this list, it is a feature, not a product.**
+These are capabilities the labs now ship themselves, in a model, an API or their own apps. Some are in beta or
+on limited plans, and each entry says so. **Being on this list means the capability alone is a weak
+differentiator. It is not a verdict on the idea:** use the category's status in §3 for that, and only *Closed*
+is a kill signal.
 
 - **Always-on agents that work without being asked.** OpenAI launched dots on 2026-09-29, and they reached
   all Plus, Pro and Business plans by 2026-12-14. Claude Duet, which checks connected tools and picks up
