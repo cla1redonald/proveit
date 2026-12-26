@@ -78,8 +78,8 @@ matter, with dates.
 verdicts, so a person makes that call. Update the evidence in the "Signal" column and suggest the change in the PR
 description. The save script refuses status changes.
 
-If you changed anything here, update this run's entry in section 6 to cover it, with `[AGENT-IMPACT]` where it applies.
-If you have not done step 4 yet, do it now.
+If anything here matters and you have not done step 4 yet, do it now: that creates this run's entry in section 6. If you
+have, update that entry to cover what you changed here, with `[AGENT-IMPACT]` where it applies.
 
 ### 6. Finish
 

@@ -169,6 +169,16 @@ export async function apply(client, { githubToken, fetchFn = fetch, log = consol
   }
 }
 
+export async function unpause(client) {
+  const live = await client.beta.deployments.retrieve(DEPLOYMENT_ID);
+  if (live.budget?.max_list_cost?.amount !== BUDGET.max_list_cost.amount) {
+    throw new Error('The schedule does not have the expected cap, so it stays as it is. Run apply first.');
+  }
+  const others = await otherActiveSchedules(client);
+  if (others.length) throw new Error(`Other active schedules use this agent: ${others.join(', ')}. Pause them first.`);
+  await client.beta.deployments.unpause(DEPLOYMENT_ID);
+}
+
 export async function test(client, { log = console.log, wait = 15_000, maxWaits = 160 } = {}) {
   const live = await client.beta.deployments.retrieve(DEPLOYMENT_ID);
   if (live.budget?.max_list_cost?.amount !== BUDGET.max_list_cost.amount) {
@@ -225,7 +235,8 @@ async function main() {
   }
   if (command === 'test') await test(client);
   if (command === 'pause' || command === 'unpause') {
-    await client.beta.deployments[command](DEPLOYMENT_ID);
+    if (command === 'pause') await client.beta.deployments.pause(DEPLOYMENT_ID);
+    else await unpause(client);
     console.log(`The schedule is now ${(await client.beta.deployments.retrieve(DEPLOYMENT_ID)).status}.`);
   }
 }

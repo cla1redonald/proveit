@@ -7,7 +7,7 @@ import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { AGENT_ID, BUDGET, DEPLOYMENT_ID, MODEL, REPO, apply, status, test as testRun } from './frontier-monitor.mjs'
+import { AGENT_ID, BUDGET, DEPLOYMENT_ID, MODEL, REPO, apply, status, test as testRun, unpause } from './frontier-monitor.mjs'
 
 // ---------------------------------------------------------------- the live settings
 
@@ -37,6 +37,7 @@ function fakeClaude({ others = [], credentials = 1, ignoreBudget = false, timezo
         writes.push(['deployment', body])
         Object.assign(live, { agent: { version: agent.version }, budget: ignoreBudget ? null : body.budget })
       },
+      unpause: async (id) => { writes.push(['unpause', id]) },
       run: async () => { writes.push(['run']); return { session_id: 's1' } },
     },
     deploymentRuns: { list: () => list([
@@ -115,6 +116,19 @@ test('a test run will not start without the cap, and reports its cost', async ()
   await testRun(client, { log: out.log, wait: 1 })
   assert.deepEqual(writes, [['run']])
   assert.match(out.text(), /Finished: idle \(end_turn\)\. Cost: \$2\.31\nPR updated/)
+})
+
+test('unpause refuses a schedule with no cap, or a second active one', async () => {
+  const uncapped = fakeClaude()
+  await assert.rejects(unpause(uncapped.client), /does not have the expected cap/)
+  const doubled = fakeClaude({ others: [{ id: 'depl_other', status: 'active' }] })
+  doubled.live.budget = BUDGET
+  await assert.rejects(unpause(doubled.client), /depl_other/)
+  assert.deepEqual([...uncapped.writes, ...doubled.writes], [])
+  const good = fakeClaude()
+  good.live.budget = BUDGET
+  await unpause(good.client)
+  assert.deepEqual(good.writes, [['unpause', DEPLOYMENT_ID]])
 })
 
 test('status shows a missing cap, a second schedule and what runs cost', async () => {
@@ -253,6 +267,8 @@ test('it refuses status changes, other files, a lost section, an empty update an
   stopped(save('On main'), /Run start first/)
   ok(run('start'))
   stopped(save('Nothing'), /nothing to save/)
+  writeFileSync(join(work, 'docs/frontier-snapshot.md'), snapshot().replace('A signal |\n', 'A signal |\nNew category | Closed | x\n'))
+  stopped(save('Row with no leading bar'), /section 3 categories/)
   edit({ state: 'Closed' })
   stopped(save('Status'), /section 3 categories or statuses changed/)
   writeFileSync(join(work, 'docs/frontier-snapshot.md'), snapshot().replace('## 5. Tooling', ''))

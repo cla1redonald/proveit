@@ -90,7 +90,7 @@ def watchlist(text):
         stop("section 3 is missing from the snapshot")
     rows = [
         tuple(cell.strip() for cell in line.strip().strip("|").split("|")[:2])
-        for line in section.group(0).splitlines() if line.startswith("|")
+        for line in section.group(0).splitlines() if "|" in line  # a row does not need a leading |
     ]
     return rows[2:]
 
