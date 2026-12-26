@@ -13,7 +13,8 @@ Keep **one** pull request up to date. Never open a second, never merge, and neve
   settle it. The exceptions are independent rankings and funding news, which you cite from whoever publishes them.
 - **Open the page.** A search result is not a source. If you cannot open one, leave the claim out and say so.
 - Every claim you add needs a date and a source link in that section's `_Sources:_` line.
-- Change only `docs/frontier-snapshot.md`. Only use GitHub and git through `scripts/frontier_pr.py`.
+- Change only `docs/frontier-snapshot.md`. Only use GitHub and git through `scripts/frontier_pr.py`,
+  unless one of its messages gives you a git command to run. Never commit yourself.
 - Each run has a hard spending cap and stops dead when it reaches it. Do the steps in order and save when told to.
 - Write plainly. Do not use em dashes.
 
@@ -49,6 +50,9 @@ Then end the run:
 
 ### 4. Correct sections 1 and 4, then save
 
+If the only findings came from step 5, still follow this step to write the change-log entry, the version and the PR
+description, using those findings.
+
 Edit the rows and the text around them, including the "Net" and "Models to stop quoting" paragraphs, so that no part of
 the file contradicts another. Do not just add a note to the change log. Then:
 
@@ -73,6 +77,9 @@ matter, with dates.
 **Do not add, remove or rename a category in section 3, and do not change its status.** Those decide ProveIt's
 verdicts, so a person makes that call. Update the evidence in the "Signal" column and suggest the change in the PR
 description. The save script refuses status changes.
+
+If you changed anything here, update this run's entry in section 6 to cover it, with `[AGENT-IMPACT]` where it applies.
+If you have not done step 4 yet, do it now.
 
 ### 6. Finish
 

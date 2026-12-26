@@ -23,7 +23,7 @@ API = f"https://api.github.com/repos/{REPO}"
 PREFIX = "frontier-scan/"
 SNAPSHOT = "docs/frontier-snapshot.md"
 LABELS = ["automated", "frontier-scan", "ai-currency"]
-START = "refs/frontier/start"  # where this run began, so committed changes are checked too
+LAST = "refs/frontier/last"  # the last commit this script made or checked out
 BODY_COPY = os.path.join(tempfile.gettempdir(), "frontier-pr-current-body.md")
 IDENTITY = ["-c", "user.name=frontier-scan-bot", "-c", "user.email=frontier-scan@proveit.invalid"]
 
@@ -78,9 +78,9 @@ def open_monitor_prs():
 
 
 def changed_files():
-    """Every file this run has changed, committed or not."""
-    tracked = git("diff", "--name-only", START).stdout.splitlines()
-    return tracked + git("ls-files", "--others", "--exclude-standard").stdout.splitlines()
+    """Every changed file: staged, unstaged and untracked."""
+    commands = (["diff", "--name-only"], ["diff", "--name-only", "--cached"], ["ls-files", "--others", "--exclude-standard"])
+    return sorted({name for command in commands for name in git(*command).stdout.splitlines()})
 
 
 def watchlist(text):
@@ -98,7 +98,7 @@ def watchlist(text):
 def check_snapshot():
     with open(SNAPSHOT, encoding="utf-8") as handle:
         new = handle.read()
-    old = git("show", f"{START}:{SNAPSHOT}").stdout
+    old = git("show", f"{LAST}:{SNAPSHOT}").stdout
     if [int(n) for n in re.findall(r"^## (\d)\. ", new, re.M)] != [1, 2, 3, 4, 5, 6]:
         stop("the snapshot must keep sections 1 to 6, in order")
     if not re.search(r"^snapshot_version: \d+\s*$", new, re.M):
@@ -116,7 +116,7 @@ def main_version():
 
 
 def start():
-    if git("status", "--porcelain").stdout.strip():
+    if changed_files():
         stop("the checkout already has changes")
     if git("rev-parse", "--is-shallow-repository").stdout.strip() == "true":
         git("fetch", "--unshallow", "origin")
@@ -130,7 +130,7 @@ def start():
         while git("ls-remote", "--heads", "origin", f"refs/heads/{branch}").stdout.strip():
             branch, suffix = f"{base}-{suffix}", suffix + 1
         git("checkout", "-B", branch, "origin/main")
-        git("update-ref", START, "HEAD")
+        git("update-ref", LAST, "HEAD")
         print(f"NEW: no open monitor PR. Working on {branch}, from main.")
         print(main_version())
         return
@@ -141,7 +141,7 @@ def start():
     if git(*IDENTITY, "merge", "--no-edit", "origin/main", check=False).returncode != 0:
         git("merge", "--abort", check=False)
         stop(f"PR {pr['number']} conflicts with main. A person needs to resolve it: {pr['html_url']}")
-    git("update-ref", START, "HEAD")
+    git("update-ref", LAST, "HEAD")
     with open(BODY_COPY, "w", encoding="utf-8") as handle:
         handle.write(pr.get("body") or "")
     print(f"CONTINUE: PR {pr['number']} is open: {pr['html_url']}")
@@ -155,8 +155,9 @@ def save(title, body_file):
     branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
     if not branch.startswith(PREFIX):
         stop(f"on '{branch}', not a {PREFIX} branch. Run start first")
-    if git("merge-base", "--is-ancestor", START, "HEAD", check=False).returncode != 0:
-        stop("this branch was not prepared by start. Run start first")
+    # Checking only the end result would let a file slip into the branch's history, so make every commit here.
+    if git("rev-parse", "HEAD").stdout != git("rev-parse", LAST, check=False).stdout:
+        stop(f"there are commits this script did not make. Run 'git reset {LAST}', which keeps your edits, then save again")
     with open(body_file, encoding="utf-8") as handle:
         body = handle.read().strip()
     if not title.strip() or not body:
@@ -166,9 +167,9 @@ def save(title, body_file):
         stop(f"only {SNAPSHOT} may change, but these did too: {[p for p in changed if p != SNAPSHOT]}")
     if changed:
         check_snapshot()
-    if git("status", "--porcelain").stdout.strip():
         git("add", SNAPSHOT)
         git(*IDENTITY, "commit", "-m", title)
+        git("update-ref", LAST, "HEAD")
     if git("diff", "--quiet", "origin/main", "HEAD", check=False).returncode == 0:
         stop("nothing differs from main, so there is nothing to save")
     git("push", "origin", f"HEAD:refs/heads/{branch}")

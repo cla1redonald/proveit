@@ -10,6 +10,7 @@
 // prints them or writes them to disk. ANTHROPIC_API_KEY and FRONTIER_GITHUB_TOKEN are used instead if they are
 // already set. See docs/managed-agent-setup.md.
 
+import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
@@ -82,11 +83,11 @@ export async function apply(client, { githubToken, fetchFn = fetch, log = consol
   if (!(await repo.json()).permissions?.push) {
     throw new Error(`The GitHub token cannot write to ${REPO}. Nothing was changed.`);
   }
-  // Ask for a PR from a branch that does not exist. GitHub answers 422 if the token may open PRs, 403 if it may not.
+  // Ask for a PR from a random branch name that cannot exist, so no PR is made. GitHub answers 422 if the token may open PRs, 403 if it may not.
   const probe = await fetchFn(`https://api.github.com/repos/${REPO}/pulls`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${githubToken}`, Accept: 'application/vnd.github+json' },
-    body: JSON.stringify({ title: 'Permission check', head: 'frontier-scan/no-such-branch', base: 'main' }),
+    body: JSON.stringify({ title: 'Permission check', head: `permission-check-${randomUUID()}`, base: 'main' }),
   });
   if (probe.status !== 422) {
     throw new Error(`The GitHub token needs "Pull requests: read and write" (GitHub returned ${probe.status}). Nothing was changed.`);

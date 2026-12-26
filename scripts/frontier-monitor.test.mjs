@@ -264,15 +264,26 @@ test('it refuses status changes, other files, a lost section, an empty update an
   assert.equal(git(remote, 'branch', '--list', 'frontier-scan/*'), '')
 })
 
-test('committing first does not get round the checks', () => {
+test('only the script may commit, so nothing can slip into the history', () => {
   ok(run('start'))
-  edit({ state: 'Closed' }); git(work, 'commit', '-qam', 'sneaky status')
-  stopped(save('Status'), /statuses changed/)
   edit({ price: '$5 / $25' })
-  writeFileSync(join(work, 'agents.md'), 'x'); git(work, 'add', '-A'); git(work, 'commit', '-qm', 'sneaky file')
-  stopped(save('Other file'), /agents\.md/)
+  writeFileSync(join(work, 'agents.md'), 'x'); git(work, 'add', '-A'); git(work, 'commit', '-qm', 'adds a file')
+  git(work, 'rm', '-q', 'agents.md'); git(work, 'commit', '-qm', 'removes it again')
+  stopped(save('Hidden in history'), /commits this script did not make/)
   assert.deepEqual(prs(), [])
   stopped(run('start'), /never pushed/)
+  // The command in the message gets it going again.
+  git(work, 'reset', '-q', 'refs/frontier/last')
+  ok(save('Fixed'))
+  assert.doesNotMatch(git(remote, 'log', '--name-only', '--format=%s', `main..frontier-scan/auto-${today}`), /agents\.md/)
+})
+
+test('a file that is staged and then restored is still caught', () => {
+  ok(run('start'))
+  edit({ price: '$5 / $25' })
+  writeFileSync(join(work, 'helper-copy.py'), 'x'); git(work, 'add', 'helper-copy.py')
+  git(work, 'restore', '--worktree', '--source=HEAD', 'helper-copy.py')
+  stopped(save('Staged'), /helper-copy\.py/)
 })
 
 test('a failed label is added by the next save', () => {
@@ -288,8 +299,12 @@ test('the real snapshot passes the checks the helper makes', () => {
   ok(run('start'))
   const file = join(work, 'docs/frontier-snapshot.md')
   const real = readFileSync(file, 'utf8')
-  writeFileSync(file, real.replace('| **Pressured** (new) |', '| **Closed** |'))
+  // Find the first section 3 row rather than quoting it, because the monitor edits this file.
+  const row = real.slice(real.indexOf('## 3. ')).match(/^\|-.*\n(\|.*)$/m)[1]
+  const cells = row.split('|')
+  cells[2] = ' **Something else** '
+  writeFileSync(file, real.replace(row, cells.join('|')))
   stopped(save('Status'), /statuses changed/)
-  writeFileSync(file, real.replace('$4 / $20', '$5 / $25'))
-  ok(save('Price'))
+  writeFileSync(file, real.replace('## 2. ', 'A new line\n\n## 2. '))
+  ok(save('New line'))
 })
