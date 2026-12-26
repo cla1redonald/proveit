@@ -116,6 +116,17 @@ When you change `scripts/`, `agents/`, or `commands/` (the plugin) **or `web/src
 
 Shared logic lives in `scripts/check-docs-sync.sh`.
 
+## Independent PR review
+
+`.github/workflows/independent-review.yml` sends each changed file in a PR to an OpenAI model, because Claude wrote the code. It is a copy of the ShipIt factory's version, with one change: Markdown under `agents/` and `commands/` counts as code, since those prompts are the product.
+
+- **Needs the repo secret `OPENAI_API_KEY`, and each push is a paid run.** Keep a monthly limit on that key.
+- **Only an answer that ends with a `VERDICT:` line counts.** Anything else (no key, an outage, a blank reply) puts NOT REVIEWED at the top of the PR comment.
+- **The check still goes green when it says NOT REVIEWED,** so read the comment. Set the repo variable `SHIPIT_REVIEW_REQUIRED=true` to make it fail instead.
+- **Tests:** `bash tests/independent-review.sh` runs the workflow's own script with the model stubbed. CI runs it, and any `scripts/*.test.mjs`, in the Script tests job.
+
+It replaced a version that used GitHub Models, which GitHub retired. That one posted blank reviews and stayed green.
+
 ## Security
 
 This project commits NO Bash permission allows in `.claude/settings.json`. All Bash commands require explicit user approval. This is intentional — anyone who clones this repo should review and approve commands individually.

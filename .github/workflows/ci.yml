@@ -41,3 +41,24 @@ jobs:
 
       - name: Test
         run: npm test -- --passWithNoTests
+
+  script-tests:
+    name: Script tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # No network and no model calls: everything external is stubbed.
+      - name: Independent review workflow
+        run: bash tests/independent-review.sh
+      - name: Workflow scripts
+        run: |
+          shopt -s nullglob
+          files=(scripts/*.test.mjs)
+          if [ ${#files[@]} -eq 0 ]; then echo "No scripts/*.test.mjs yet."; exit 0; fi
+          node --test "${files[@]}"
