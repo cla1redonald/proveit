@@ -85,6 +85,8 @@ echo "a real review"
 answer $'- [NIT] naming\n\nVERDICT: OK' > "$T/answer"; run REQUIRED=true
 rc_is 0                                       "OK verdict passes, even when a review is required"
 has log 'Independent review: OK across 3'     "OK verdict: counts two files and the cross-file pass"
+awk '/^Definition\/signature lines/{on=1} on' "$T/sent" > "$T/cross"
+has cross '^\+\+\+ b/b\.js'                   "the cross-file pass says which file each signature is from"
 hasnt comment 'NOT REVIEWED'                  "OK verdict: comment does not say NOT REVIEWED"
 has comment 'NIT. naming'                     "OK verdict: findings are posted"
 if [ "$(wc -l < "$T/calls" | tr -d ' ')" = 3 ]; then ok "one call per file plus one"; else bad "one call per file plus one"; fi

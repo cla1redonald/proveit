@@ -18,7 +18,8 @@ name: Independent review (cross-model)
 #
 # Copied from cla1redonald/shipit-factory (gates/ci-templates). Differences: ProveIt's product is its
 # prompts, so Markdown under PROMPT_RE counts as code. The factory's version skips a Markdown-only PR.
-# Strict mode also catches a [MUST-FIX] written as a Markdown heading.
+# Strict mode also catches a [MUST-FIX] written as a Markdown heading, and the cross-file pass names the
+# file each signature came from.
 
 on:
   pull_request:
@@ -240,7 +241,7 @@ jobs:
           if [ "${#FILES[@]}" -gt 1 ]; then
             stat="$(git diff --stat "$base...HEAD" -- "${FILES[@]}" 2>/dev/null | head -c 4000)"
             sigs="$(git diff "$base...HEAD" -- "${FILES[@]}" 2>/dev/null \
-              | grep -E '^[+-].*(function |def |class |export |const .+=|=>|sub |--[a-z-]+\)|^[+-][A-Za-z_]+\(\))' \
+              | grep -E '^(\+\+\+|---) |^[+-].*(function |def |class |export |const .+=|=>|sub |--[a-z-]+\)|^[+-][A-Za-z_]+\(\))' \
               | head -c 60000)"
             xsys="You are an independent reviewer given a CROSS-FILE summary of one PR (the file-change stat + the added/removed definition & signature lines across files). Identify ONLY concrete cross-file interaction risks: a changed signature/contract in one file that breaks a caller in another, a removed export/function still referenced elsewhere, an interface mismatch. Name the files. Do not repeat single-file style nits and do not speculate. Reserve [MUST-FIX] for a concrete cross-file break. End with exactly 'VERDICT: MUST-FIX' or 'VERDICT: OK'."
             xuser="$(printf 'Change stat:\n%s\n\nDefinition/signature lines changed across files:\n%s' "$stat" "$sigs")"
