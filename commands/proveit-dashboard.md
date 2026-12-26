@@ -31,6 +31,7 @@ For each valid file, extract:
 - **Idea name** — from the first `# ` header. Accept any prefix format: `# ProveIt: [Name]`, `# [ProjectName]: [Name]`, or just `# [Name]`. Strip the prefix before the colon if present.
 - **Scores** — from the `## Confidence Score` section, match ALL `[Label]: X/10` patterns on the score line. Always look for Desirability, Viability, and Feasibility. If additional scores exist (e.g. `Strategy Alignment: 9/10`), include them as extra columns.
 - **Status** — from `Status: [value]` in the Confidence Score section
+- **Next kill date** — from the `## Live bets` table, take the earliest Kill date among rows with Status `Open`. If it is before today, show `OVERDUE [date]`. If the section exists but isn't in table form (older sessions), or no `Open` row has a real date (`TBC`), show `check`. If there are no `Open` rows, or no section, show `-`.
 - **Last updated** — from `Last updated: [date]` in the header
 - **Gamma deck** — from the `## Gamma Deck` section. Distinguish between: a URL (deck exists), "Not yet generated" (no deck), or missing section (show `-`).
 
@@ -59,9 +60,9 @@ Sort ideas by highest combined score (D+V+F) descending. Present as a markdown t
 ```
 ProveIt Portfolio — [N] ideas found
 
-| Idea | D | V | F | Status | Board | Deck | Updated |
-|------|---|---|---|--------|-------|------|---------|
-| [name] | [score] | [score] | [score] | [status] | [board] | [yes/no/-] | [date] |
+| Idea | D | V | F | Status | Next kill date | Board | Deck | Updated |
+|------|---|---|---|--------|----------------|-------|------|---------|
+| [name] | [score] | [score] | [score] | [status] | [date / OVERDUE date / check / -] | [board] | [yes/no/-] | [date] |
 ```
 
 If any ideas have extra score columns (e.g. Strategy Alignment), add those columns for the ideas that have them and show `-` for ideas that don't.
@@ -71,6 +72,7 @@ After the table, show a brief summary:
 - How many are "Ready for handoff" or scored 6+ across all three
 - How many have Gamma decks generated
 - Any kill signals detected
+- Every idea with an overdue kill date, by name: "Run `/proveit` in [directory] to record what happened"
 - How many files were skipped as non-ProveIt (if any)
 
 ### Constraints
