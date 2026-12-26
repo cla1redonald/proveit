@@ -16,8 +16,9 @@ name: Independent review (cross-model)
 # as NOT REVIEWED. The PR comment ends with the tokens used. A later push only sends the diffs that changed
 # or did not pass.
 #
-# Copied from cla1redonald/shipit-factory (gates/ci-templates). One difference: ProveIt's product is its
+# Copied from cla1redonald/shipit-factory (gates/ci-templates). Differences: ProveIt's product is its
 # prompts, so Markdown under PROMPT_RE counts as code. The factory's version skips a Markdown-only PR.
+# Strict mode also catches a [MUST-FIX] written as a Markdown heading.
 
 on:
   pull_request:
@@ -196,7 +197,7 @@ jobs:
             if printf '%s\n' "$content" | tr -d '*`_[]' | grep -qiE '^[[:space:]]*VERDICT:[[:space:]]*MUST-FIX[[:space:].]*$'; then overall_ok=0; bad=1; fi
             # Strict mode: also trip on a [MUST-FIX] finding that LEADS a line, not a prose mention
             # such as "no [MUST-FIX] issues".
-            if [ "$STRICT" = "true" ] && printf '%s\n' "$content" | grep -qiE '^[[:space:]]*[-*>0-9.)( ]*\[MUST-FIX\]'; then overall_ok=0; bad=1; fi
+            if [ "$STRICT" = "true" ] && printf '%s\n' "$content" | grep -qiE '^[[:space:]]*[-*#>0-9.)( ]*\[MUST-FIX\]'; then overall_ok=0; bad=1; fi
             # Recorded as passed only on proof: the last line is VERDICT: OK, read the same way as above, and nothing in
             # the answer reads as a must-fix, in any mode and however it is bracketed.
             if [ "$bad" -eq 0 ] && [ "${#m}" -eq 64 ] && printf '%s\n' "$verdict" | grep -qiE '^[[:space:]]*VERDICT:[[:space:]]*OK[[:space:].]*$' \

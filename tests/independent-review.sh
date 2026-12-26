@@ -30,7 +30,7 @@ cat > "$T/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 out=/dev/stdout; body=""; echo "$*" >> "$STUB/calls"
 while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift;; --data-binary) body="${2#@}"; shift;; esac; shift; done
-jq -r '.messages[1].content' "$body" >> "$STUB/sent"; jq -r '.model' "$body" > "$STUB/model"
+jq -r '.messages[].content' "$body" >> "$STUB/sent"; jq -r '.model' "$body" > "$STUB/model"
 if grep -q 'File: b\.js' "$body" && [ -f "$STUB/answer-b" ]; then cat "$STUB/answer-b"; else cat "$STUB/answer"; fi > "$out"
 STUB
 cat > "$T/bin/gh" <<'STUB'
@@ -97,6 +97,10 @@ for v in 'VERDICT: MUST-FIX' '**VERDICT: MUST-FIX**'; do
   hasnt log 'review: OK'                      "$v: not reported as OK"
   run STRICT=true; rc_is 1                    "$v: blocks in strict mode"
 done
+
+answer $'### [MUST-FIX] Broken authentication\n\nthis answer was cut off' > "$T/answer"
+run; rc_is 0                                  "a must-fix heading in a cut-off answer: advisory by default"
+run STRICT=true; rc_is 1                      "a must-fix heading in a cut-off answer: blocks in strict mode"
 
 echo "later pushes"
 calls() { if [ -f "$T/calls" ]; then wc -l < "$T/calls" | tr -d ' '; else echo 0; fi; }
