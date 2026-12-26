@@ -255,10 +255,11 @@ const swarm = await pipeline(
   }
 )
 
-// A check counts for a claim only if its number AND its text match (ignoring case, spacing and punctuation).
+// A check counts for a claim only if its number AND its text match (ignoring case, spacing, quote style and a final full stop).
 // Anything else is dropped: better "not checked" than a pass on the wrong claim. Same if two checks disagree on one claim.
 function matchChecks(evidence, checks) {
-  const norm = (text) => String(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  const norm = (text) => String(text).toLowerCase().replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
+    .replace(/\s+/g, ' ').replace(/^[ "']+|[ "'.]+$/g, '')
   return evidence.map((e, i) => {
     const mine = checks.filter((c) => c.evidence_number === i + 1 && norm(c.claim) === norm(e.claim))
     return mine.length && mine.every((c) => c.supported === mine[0].supported) ? mine[0] : null

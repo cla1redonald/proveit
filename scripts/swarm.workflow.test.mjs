@@ -114,10 +114,20 @@ test('number and claim text disagree: the check is not trusted', async () => {
   assertBullNotVerified(r)
 })
 
-test('reworded claim: the check is not trusted, but case and punctuation do not matter', async () => {
+test('reworded claim: the check is not trusted, but case, spacing and outer quotes do not matter', async () => {
   const reworded = { evidence_number: 1, claim: 'something else entirely', supported: 'yes' }
   const sameWords = { evidence_number: 2, claim: '"Market-Bull  claim 2."', supported: 'yes' }
   assert.deepEqual(marks(await withChecks(reworded, sameWords)), ['not checked', 'yes'])
+})
+
+test('a sign that changes the meaning is not ignored', async () => {
+  const argue = { ...argument('market-bull'), evidence: [{ title: 'P', claim: 'market-bull claim > 5%', source: 's', confidence: 5 }] }
+  const marked = async (claim) => bull(await run({
+    'argue:market-bull': argue,
+    'verify:market-bull': { checks: [{ evidence_number: 1, claim, supported: 'yes' }], verified_confidence: 4 },
+  })).match(/_\(verify: ([a-z ]+)/)[1]
+  assert.equal(await marked('market-bull claim < 5%'), 'not checked')
+  assert.equal(await marked('market-bull claim > 5%'), 'yes')
 })
 
 test('one misnumbered check does not spoil the good one, in any order', async () => {
