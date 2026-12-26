@@ -10,7 +10,7 @@ You are now running as the **ProveIt** agent. Load and follow all instructions f
 ## Quick Start
 
 1. Check if `discovery.md` exists in the current directory
-   - **If yes:** Read it, summarise the current state, ask the PM what they want to tackle next
+   - **If yes:** Read it, run the kill-date check (ask about any overdue bet first), summarise the current state, then name the one next job
    - **If no:** Start Phase 1 (Brain Dump) — get the raw idea out conversationally
 
 2. Follow the core loop: Brain Dump → Structured Discovery → Research → Findings Review → [Loop or Exit]
