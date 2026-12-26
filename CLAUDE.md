@@ -25,7 +25,7 @@ Two cost profiles, set by `args.mode`:
 
 The **heavy workflow** has deliberately **no scheduled/CI automation**: an unattended cron of the full scan would bill the Anthropic *API* (a separate wallet from your Max subscription) and isn't cheap, so it stays a manual, subscription-funded action you trigger on Max when you want it.
 
-A separate **lightweight `frontier-scan` Managed Agent** (a single Sonnet-5 announcement monitor, **not** the swarm) *is* deployed on an Anthropic cron (`depl_01Gpjjk7u7H8HJNDzgCDYtL4`, 1st & 15th at 05:00 UTC, first run 2026-08-15). It **does** bill the API wallet, web-searches for model announcements, and opens a PR only on an `[AGENT-IMPACT]` change (silent otherwise). Deploy/manage it via `scripts/frontier-ma-deploy.mjs`; full detail in `docs/managed-agent-setup.md`.
+A separate **lightweight `frontier-scan` monitor** (one Sonnet 5.6 agent, **not** the swarm) runs on an Anthropic schedule on the 1st and 15th at 05:00 UTC. It checks prices, models and features at their sources and keeps **one** draft PR up to date with corrections to the snapshot. It bills the API wallet, with a hard cap of $5 a run. Manage it with `scripts/frontier-monitor.mjs`. Merging new instructions does not make them live: run `apply`. Full detail in `docs/managed-agent-setup.md`.
 
 ## How to Use
 
@@ -63,7 +63,7 @@ Records what happened with an idea — tracks prediction accuracy.
 proveit/
 ├── agents/
 │   ├── proveit.md              # Core agent definition — 9 phases (0–6.7, 7–9), scoring, outputs
-│   └── frontier-scan-agent.md  # Managed-Agent instructions (lightweight announcement monitor)
+│   └── frontier-scan-agent.md  # Instructions for the scheduled frontier monitor
 ├── commands/
 │   ├── proveit.md         # Skill entry point for /proveit
 │   ├── proveit-fast.md    # Quick assumption check
@@ -74,9 +74,9 @@ proveit/
 │   ├── frontier-scan.workflow.mjs  # Dynamic workflow: refreshes the frontier snapshot (run on Max)
 │   ├── swarm.workflow.mjs          # Dynamic workflow: the Deep Dive swarm (fan-out → verify → synthesize)
 │   ├── swarm.workflow.test.mjs     # Free local test for the swarm (stubbed agents, no model calls)
-│   ├── deploy-frontier-agent.ts    # Creates/updates the Managed Agent object (not the schedule)
-│   ├── frontier-ma-deploy.mjs      # Creates/reconfigures the biweekly scheduled deployment (the cron)
-│   ├── frontier-ma-test.mjs        # Manual one-off Managed Agent test run (forces a draft PR)
+│   ├── frontier-monitor.mjs        # Shows, updates, tests or pauses the live frontier monitor
+│   ├── frontier-monitor.test.mjs   # Offline tests for the monitor and its PR helper
+│   ├── frontier_pr.py              # Keeps the monitor to one open PR (the agent runs this)
 │   └── check-docs-sync.sh          # Shared docs-sync gate logic (CI + commit hook)
 ├── docs/
 │   ├── design.md               # Design decisions and validation framework
