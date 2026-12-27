@@ -56,8 +56,7 @@ if (!process.env.OPENAI_API_KEY) {
 // env-configurable so this never goes stale again as models ship:
 //   PROVEIT_REVIEW_MODEL   — e.g. gpt-5.5, gpt-5.5-pro  (default: gpt-5.5)
 //   PROVEIT_REVIEW_EFFORT  — none|low|medium|high|xhigh (default: high)
-// ProveIt's frontier-scan workflow (docs/frontier-snapshot.md) tracks what the
-// current frontier model is — bump the default here when it moves.
+// Bump the default here when OpenAI releases a better model.
 const MODEL = process.env.PROVEIT_REVIEW_MODEL || "gpt-5.5";
 const EFFORT = process.env.PROVEIT_REVIEW_EFFORT || "high";
 

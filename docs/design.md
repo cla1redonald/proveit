@@ -1,11 +1,12 @@
 # ProveIt — Design Document
 
-**Version:** 3.9.2
+**Version:** 3.10.0
 **Date:** 2026-12-27
 **Author:** Claire Donald
 
 ## Changelog
 
+- **3.10.0 (2026-12-27):** Removed the AI news monitor, the frontier snapshot and the `frontier-scan` workflow. Only the AI commoditization check used them. That check now searches the labs' release notes and pricing pages live and must link and date each claim. Zones and thresholds are unchanged, but a zone's kill signal now needs a live source.
 - **3.9.2 (2026-12-27):** Claude Design instructions updated. The separate claude.ai/design site closed on 2026-12-14 and designs now start inside Claude (Output > Design, or `/design` in Claude Code). Removed the old project types and the claim that `/design-sync` works in both directions.
 - **3.9.1 (2026-12-26):** The frontier monitor now corrects the snapshot's main sections and keeps one open PR, instead of adding a change-log note in a new PR each run. Runs have a $5 cap. `scripts/frontier-monitor.mjs` updates the live agent and schedule in place and replaces `deploy-frontier-agent.ts`, `frontier-ma-deploy.mjs` and `frontier-ma-test.mjs`, which could create a second agent or schedule.
 - **3.9.0 (2026-12-26)** — Kill-date check. `/proveit` now reads the `## Live bets` table on every resume and opens with any bet whose kill date has passed, records the result, and names the one next job. Live bets have a fixed table format (kill date, status, result) and now include the dated kill criteria. `/proveit:dashboard` gains a next-kill-date column that flags overdue ideas.
@@ -313,7 +314,7 @@ ProveIt sends its synthesis to an independent OpenAI frontier model — GPT-5.5 
 
 Results are shown transparently to the PM. CRITICAL findings are incorporated into scores. NOTABLE findings are presented for PM judgement.
 
-**Script:** `scripts/openai-review.mjs` — reads markdown from stdin, sends to the reviewer with high reasoning effort, returns structured review. The model and effort are env-configurable (`PROVEIT_REVIEW_MODEL` / `PROVEIT_REVIEW_EFFORT`) so the default can track the current frontier (see `docs/frontier-snapshot.md`) without code changes.
+**Script:** `scripts/openai-review.mjs` — reads markdown from stdin, sends to the reviewer with high reasoning effort, returns structured review. The model and effort are env-configurable (`PROVEIT_REVIEW_MODEL` / `PROVEIT_REVIEW_EFFORT`) so the default can track the current frontier without code changes.
 
 **Prerequisite:** `OPENAI_API_KEY` — loaded from a `.env` file (project dir or `~/proveit/.env`) or the shell environment. Gracefully skipped if not set.
 
