@@ -70,7 +70,7 @@ The full validation runs as a series of named phases. Each one writes its own fi
 | **6.5. Pre-Mortem & Kill Criteria** | 3 falsifiable bets, calendar kill dates, "we keep going if" list | Founders quit too late, not too early. Annie Duke's framework, applied. |
 | **6.7. Wave 3 — Scenario & Experiment** *(optional)* | 3 future scenarios with probability weights + real experiment artefacts (landing page copy, interview scripts, pricing-test page, technical spike spec) | Turns "things to validate" into paste-and-run assets. Anchored by Annie Duke, Lane Shackleton, Teresa Torres. |
 | 7. Final Review | Cross-model review #2 before outputs | Belt-and-braces |
-| 8. Outputs | **Five** artefacts: slide deck (stakeholders) + Validation Playbook (PM) + `spec.md` PRD (engineering) + `design-brief.md` (synthesis any designer can read on its own) + `claude-design-prompts.md` (paste-ready prompts for Claude Design — deck, wireframes, logos, social cards) | Different audiences, different artefacts. The design-brief and prompts were added in v3.5 after a 5-probe study of claude.ai/design — the canvas rewards specificity at the prompt boundary, so ProveIt populates each prompt with the PM's evidence before the PM ever sees it. |
+| 8. Outputs | **Five** artefacts: slide deck (stakeholders) + Validation Playbook (PM) + `spec.md` (the first piece to build, for engineering or a build tool) + `design-brief.md` (synthesis any designer can read on its own) + `claude-design-prompts.md` (paste-ready prompts for Claude Design — deck, wireframes, logos, social cards) | Different audiences, different artefacts. The design-brief and prompts were added in v3.5 after a 5-probe study of claude.ai/design — the canvas rewards specificity at the prompt boundary, so ProveIt populates each prompt with the PM's evidence before the PM ever sees it. |
 | 9. Next Steps | Three downstream tool paths with non-overlapping outputs: `spec.md` opened in Claude Code to build · Claude Design, inside Claude, for visual artefacts (select Output > Design and paste a prompt from `claude-design-prompts.md`; "Hand off to Claude Code" brings a design back) · hand `spec.md` to engineering directly. Plus the slide deck for stakeholders and Wave 3 scenarios if they ran. | This is the bridge between "idea" and "shippable". |
 
 Additional commands:
@@ -132,7 +132,7 @@ ProveIt's discovery questions and swarm agents apply named frameworks from produ
  validate     design the UI       build it
 ```
 
-Each step is optional. To build, open the target repo in Claude Code and ask it to read `spec.md`, check it against the code, and write a plan for you to approve first. Any other build tool or team can work from the same file.
+Each step is optional. To build, open the target repo in Claude Code and ask it to read `spec.md`, check it against the code, and write a plan for you to approve first. An automated build pipeline or a team can work from the same file. If its `Handoff` line says `NOT YET`, settle what it lists first.
 
 ---
 
@@ -291,9 +291,13 @@ Three future scenarios (best / expected / kill case) with explicit probability w
 
 An independent OpenAI model (GPT-6.3 Astra by default) reads everything and flags gaps, bias, logical leaps, contradictions. CRITICAL findings get incorporated into scores. NOTABLE findings are surfaced for PM judgement.
 
-### `spec.md` — engineering PRD (Phase 8 Output 3)
+### `spec.md`: the first piece to build (Phase 8 Output 3)
 
-A structured PRD that drops cleanly into Linear, Jira, or Notion. Critically, the success metrics in `spec.md` are pulled directly from the kill criteria in `pre-mortem-N.md` — so the team's leading indicators are the same conditions the PM committed to monitor. No metric divergence between strategy and delivery.
+One small piece of work, with each success criterion on its own line and tagged with what will prove it (`unit`, `e2e`, `eval` or `manual`). It works in Linear, Jira or Notion, in Claude Code, or in an automated build pipeline that takes a spec with testable criteria. The rest of the idea is listed under Later pieces.
+
+The `Handoff` line at the top says `GO` or `NOT YET`. It stays at `NOT YET` while a score is below 6, a kill signal is unanswered, or a bet it depends on could still be tested without building anything. You can choose to build anyway, and the line records that you did. `/proveit` checks it again each time you come back.
+
+The success metrics come from the kill criteria in `pre-mortem-N.md`, so the team watches the same numbers you agreed to stop on.
 
 ### `deck.html` — slide deck (Phase 8 Output 1)
 

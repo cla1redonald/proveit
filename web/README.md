@@ -241,7 +241,7 @@ The plugin (`/proveit` in [Claude Code](https://claude.ai/download)) and this we
 - Cross-Model Review via an independent OpenAI model (GPT-6.3 Astra by default)
 - Wave 3 — Scenario & Experiment phase with paste-ready experiment artefacts
 - Slide deck made in the session (Phase 8 Output 1)
-- Engineering `spec.md` PRD output (Phase 8 Output 3)
+- `spec.md` output, the first piece to build (Phase 8 Output 3)
 - `design-brief.md` and `claude-design-prompts.md` (Phase 8 Outputs 4 + 5 — v3.5)
 - Lenny's Podcast MCP integration (runtime PM expert priors)
 - Calendar kill dates on bets (the web is single-session; no persistent date tracking yet)
