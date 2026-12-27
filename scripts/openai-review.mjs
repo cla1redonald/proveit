@@ -115,7 +115,9 @@ console.error(`[openai-review] reviewer=${MODEL} effort=${EFFORT}`);
 
 try {
   const response = await runReview();
-  if (!response.output_text) throw new Error(`the reply had no text (status: ${response.status})`);
+  if (response.status !== "completed" || !response.output_text) {
+    throw new Error(`no complete review came back (status: ${response.status})`);
+  }
   console.log(response.output_text);
 } catch (err) {
   // Clean, actionable message instead of a Node stack trace — the agent surfaces

@@ -1031,7 +1031,7 @@ Reviewing: discovery.md, swarm-[N]-synthesis.md
 
 Tell the PM:
 
-> "I ran a cross-model review through an independent OpenAI model (GPT-6.3 Astra). Here's what it flagged:"
+> "I ran a cross-model review through an independent OpenAI model ([the model the script names]). Here's what it flagged:"
 >
 > [Summarise CRITICAL and NOTABLE findings — skip MINOR unless there are no higher-severity findings]
 >

@@ -425,6 +425,7 @@ ProveIt writes separate files per research phase. `discovery.md` is the index �
 ├── swarm-1-synthesis.md               # Main swarm deliverable
 ├── pre-mortem-1.md                    # Phase 6.5 — falsifiable kill criteria
 ├── scenarios-1.md                     # NEW Phase 6.7 — Wave 3 scenarios + experiment artefacts
+├── deck.html                          # Slide deck (Phase 8)
 ├── review-1.md                        # Cross-model review (independent OpenAI model, GPT-6.3 Astra by default)
 ├── spec.md                            # PRD / tech spec for engineering handoff
 ├── design-brief.md                    # Designer handoff — user flows, interaction patterns, rationale (NEW v3.5)
