@@ -1216,12 +1216,12 @@ Engineers don't read decks. The slide deck is for the leadership and stakeholder
 
 Write `Handoff: NOT YET. [what is missing, and by when]` if any of these is true:
 - a score is below 6
-- a kill signal has no answer, or a bet has failed or is past its kill date
+- a kill signal has no answer, a bet has failed, or a bet is still `Open` after its kill date
 - a bet this piece depends on is still `Open` and could be tested without building anything (interviews, a landing page, a price test). A dated kill criterion that is due before building starts counts as a bet here
 
 Otherwise write `Handoff: GO`.
 
-If the answer is NOT YET, tell the PM what is missing and ask once: "Do you want to wait for that, or build now anyway?" It is their call. If they choose to build, write `Handoff: GO. The PM chose to build on [date] with [each item that made it NOT YET] still open.` Never write that for them, and never choose it because they didn't answer.
+If the answer is NOT YET, tell the PM what is missing and ask once: "Do you want to wait for that, or build now anyway?" It is their call. If they choose to build, write `Handoff: GO. The PM chose to build on [date] despite: [each item that made it NOT YET, with its real state, such as "B1 failed", "B2 still open" or "viability 3/10"].` Never write that for them, and never choose it because they didn't answer.
 
 Required structure for `spec.md`:
 
@@ -1279,10 +1279,10 @@ Handoff: [GO, or NOT YET and what is missing]
 
 ## Live bets
 
-[Copy the open rows from `## Live bets` in `discovery.md`.]
+[Copy the `Open` and `Failed` rows from `## Live bets` in `discovery.md`.]
 
-| Bet | Passes if | Kill date |
-|---|---|---|
+| Bet | Passes if | Kill date | Status |
+|---|---|---|---|
 
 ## Size and technical risks
 
@@ -1569,6 +1569,8 @@ After presenting the slide deck, validation playbook, and spec, present a clean 
 ### Suggested closing message
 
 If `spec.md` says `Handoff: NOT YET`, open with that instead of the first line below: say what is missing and by when, and that the files are ready for when it is settled. Leave out the **Build it** and **Hand to engineering** paths.
+
+If the PM chose to build anyway, keep every path but don't call the idea validated. Open with: "You've chosen to build this despite [the items on the `Handoff` line]. Here's what's saved and what to do with it."
 
 > "Your idea is validated and ready for handoff. Here's what's saved and what to do with it.
 >
