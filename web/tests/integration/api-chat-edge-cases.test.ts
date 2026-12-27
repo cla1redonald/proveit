@@ -5,7 +5,7 @@
  * This file targets:
  *   - sessionId boundary: empty string, exactly 100 chars, 101 chars
  *   - sessionId with invalid characters (dots, underscores, unicode)
- *   - messages array exactly at limit (50 messages)
+ *   - messages array exactly at limit (200 messages)
  *   - single message that is exactly 10000 chars (max)
  *   - single message that is 10001 chars (over max)
  *   - scores out of Zod range (0, 11)
@@ -129,24 +129,24 @@ describe("POST /api/chat — edge cases", () => {
 
   // ─── messages array boundaries ──────────────────────────────────────────────
 
-  it("accepts messages array of exactly 50 items (Zod max)", async () => {
+  it("accepts messages array of exactly 200 items (Zod max)", async () => {
     const mockStream = makeAsyncIterator([]);
     vi.mocked(anthropic.messages.create).mockResolvedValue(mockStream as never);
-    const fiftyMessages = Array.from({ length: 50 }, (_, i) => ({
+    const maxMessages = Array.from({ length: 200 }, (_, i) => ({
       role: i % 2 === 0 ? ("user" as const) : ("assistant" as const),
       content: `Message ${i + 1}`,
     }));
-    const req = makeRequest({ ...validPayload, messages: fiftyMessages });
+    const req = makeRequest({ ...validPayload, messages: maxMessages });
     const res = await POST(req);
     expect(res.status).toBe(200);
   });
 
-  it("returns 400 for messages array of 51 items (exceeds Zod max)", async () => {
-    const fiftyOneMessages = Array.from({ length: 51 }, (_, i) => ({
+  it("returns 400 for messages array of 201 items (exceeds Zod max)", async () => {
+    const tooMany = Array.from({ length: 201 }, (_, i) => ({
       role: i % 2 === 0 ? ("user" as const) : ("assistant" as const),
       content: `Message ${i + 1}`,
     }));
-    const req = makeRequest({ ...validPayload, messages: fiftyOneMessages });
+    const req = makeRequest({ ...validPayload, messages: tooMany });
     const res = await POST(req);
     expect(res.status).toBe(400);
   });
@@ -343,33 +343,33 @@ describe("POST /api/chat — edge cases", () => {
 
   // ─── Truncation boundary ─────────────────────────────────────────────────────
 
-  it("sends exactly 48 messages to Anthropic when 48 are provided (no truncation)", async () => {
+  it("sends every message when there are fewer than 48", async () => {
     const mockStream = makeAsyncIterator([]);
     vi.mocked(anthropic.messages.create).mockResolvedValue(mockStream as never);
-    const fortyEight = Array.from({ length: 48 }, (_, i) => ({
+    const fortySeven = Array.from({ length: 47 }, (_, i) => ({
       role: i % 2 === 0 ? ("user" as const) : ("assistant" as const),
       content: `Message ${i + 1}`,
     }));
-    const req = makeRequest({ ...validPayload, messages: fortyEight });
+    const req = makeRequest({ ...validPayload, messages: fortySeven });
     await POST(req);
     const callArgs = vi.mocked(anthropic.messages.create).mock.calls[0][0];
-    expect(callArgs.messages.length).toBe(48);
+    expect(callArgs.messages.length).toBe(47);
   });
 
-  it("keeps the LAST 48 messages when 50 are sent (oldest 2 dropped)", async () => {
+  it("keeps the newest messages, starting and ending on the user, when 51 are sent", async () => {
     const mockStream = makeAsyncIterator([]);
     vi.mocked(anthropic.messages.create).mockResolvedValue(mockStream as never);
-    const fifty = Array.from({ length: 50 }, (_, i) => ({
+    const fiftyOne = Array.from({ length: 51 }, (_, i) => ({
       role: i % 2 === 0 ? ("user" as const) : ("assistant" as const),
       content: `Message ${i}`,
     }));
-    const req = makeRequest({ ...validPayload, messages: fifty });
+    const req = makeRequest({ ...validPayload, messages: fiftyOne });
     await POST(req);
     const callArgs = vi.mocked(anthropic.messages.create).mock.calls[0][0];
-    // The 48 messages kept should be the last 48 (index 2..49)
-    expect(callArgs.messages.length).toBe(48);
-    expect(callArgs.messages[0].content).toBe("Message 2");
-    expect(callArgs.messages[47].content).toBe("Message 49");
+    // The last 48 are 3..50. Message 3 is Claude's, so the history starts at 4.
+    expect(callArgs.messages.length).toBe(47);
+    expect(callArgs.messages[0]).toEqual({ role: "user", content: "Message 4" });
+    expect(callArgs.messages[46]).toEqual({ role: "user", content: "Message 50" });
   });
 
   // ─── In-process rate limiting (429) ─────────────────────────────────────────

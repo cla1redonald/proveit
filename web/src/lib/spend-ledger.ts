@@ -22,8 +22,8 @@ import "server-only";
  *   - Soft caps: bursty concurrent requests can both pass the check and
  *     both increment, briefly overshooting. Acceptable — the ceilings are
  *     blast-radius caps, not transactional hard limits.
- *   - Fail open on Upstash errors: better to over-spend by a few dollars
- *     than block all users on an Upstash hiccup. Same posture as rate-limit.ts.
+ *   - On Upstash errors, count in memory: the site keeps working and the
+ *     ceilings still hold on each instance. Same posture as rate-limit.ts.
  */
 
 import { Redis } from "@upstash/redis";
@@ -50,17 +50,16 @@ function getRedis(): Redis | null {
   return _redis;
 }
 
-// ─── In-memory fallback (dev / tests only) ───────────────────────────────────
+// ─── In-memory fallback (dev, tests, and when Upstash fails) ───────────────────────────────────
 
 const memoryStore = new Map<string, number>();
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 /**
- * Estimate the USD cost of a single API call. Used by both checkSpend
- * (before the call) and recordSpend (after). Symmetric on purpose — the
- * estimate is also what we record, so the ledger reflects intended budget
- * rather than measured actual.
+ * Estimate the USD cost of a single API call, for checkSpend before the call.
+ * /api/fast records this estimate too. /api/chat records costFromUsage, and
+ * only uses the estimate for a call that was cut off before usage arrived.
  */
 export function estimateCost(
   endpoint: "fast" | "chat",
@@ -70,6 +69,18 @@ export function estimateCost(
   if (phase === "research") return COST_CHAT_RESEARCH;
   if (phase === "brain_dump") return COST_CHAT_BRAIN_DUMP;
   return COST_CHAT_NO_SEARCH;
+}
+
+/** Token and search counts for one Claude response. */
+export interface CallUsage {
+  inputTokens: number;
+  outputTokens: number;
+  webSearches: number;
+}
+
+/** USD cost of a finished Sonnet 4.6 call: $3/$15 per million tokens, $10 per 1,000 searches. */
+export function costFromUsage(u: CallUsage): number {
+  return (u.inputTokens * 3 + u.outputTokens * 15) / 1_000_000 + u.webSearches * 0.01;
 }
 
 export interface SpendCheck {
@@ -86,8 +97,7 @@ export interface SpendCheck {
  * either the global or per-IP daily counter over its ceiling. Does NOT
  * record — call recordSpend after a successful response.
  *
- * On Upstash error: returns allowed=true (fail open) and zero spend
- * values. The caller should not treat zero values as authoritative.
+ * On Upstash error: checks what this instance has counted in memory.
  */
 export async function checkSpend(
   ip: string,
@@ -112,20 +122,18 @@ export async function checkSpend(
       ]);
       globalSpendUsd = parseFloat(String(globalRaw ?? 0)) || 0;
       ipSpendUsd = parseFloat(String(ipRaw ?? 0)) || 0;
+      // If Upstash fails later, count on from the last known totals, not from zero
+      memoryStore.set(globalKey, globalSpendUsd);
+      memoryStore.set(ipKey, ipSpendUsd);
     } else {
       globalSpendUsd = memoryStore.get(globalKey) ?? 0;
       ipSpendUsd = memoryStore.get(ipKey) ?? 0;
     }
   } catch (err) {
-    // Fail open — better to over-spend a few dollars than block all users
-    console.error("[spend-ledger] checkSpend Upstash error, failing open:", err);
-    return {
-      allowed: true,
-      globalSpendUsd: 0,
-      ipSpendUsd: 0,
-      globalCeilingUsd,
-      ipCeilingUsd,
-    };
+    // Not zero: that would switch the ceilings off for as long as Upstash is down
+    console.error("[spend-ledger] checkSpend Upstash error, using memory:", err);
+    globalSpendUsd = memoryStore.get(globalKey) ?? 0;
+    ipSpendUsd = memoryStore.get(ipKey) ?? 0;
   }
 
   if (globalSpendUsd + estimatedCost > globalCeilingUsd) {
@@ -163,9 +171,7 @@ export async function checkSpend(
  * the global and per-IP counters and sets a 48h expiry on first creation
  * so old days auto-clean.
  *
- * On Upstash error: logs and swallows. Missing increments at the margin
- * cause the ledger to drift low — acceptable; we'd rather not hard-fail
- * the response path on a logging-side issue.
+ * On Upstash error: logs, and counts in memory so checkSpend still sees it.
  */
 export async function recordSpend(ip: string, actualCost: number): Promise<void> {
   const dateKey = todayKey();
@@ -179,13 +185,13 @@ export async function recordSpend(ip: string, actualCost: number): Promise<void>
         redis.incrbyfloat(globalKey, actualCost).then(() => redis.expire(globalKey, 48 * 3600)),
         redis.incrbyfloat(ipKey, actualCost).then(() => redis.expire(ipKey, 48 * 3600)),
       ]);
-    } else {
-      memoryStore.set(globalKey, (memoryStore.get(globalKey) ?? 0) + actualCost);
-      memoryStore.set(ipKey, (memoryStore.get(ipKey) ?? 0) + actualCost);
+      return;
     }
   } catch (err) {
-    console.error("[spend-ledger] recordSpend error (swallowed):", err);
+    console.error("[spend-ledger] recordSpend Upstash error, using memory:", err);
   }
+  memoryStore.set(globalKey, (memoryStore.get(globalKey) ?? 0) + actualCost);
+  memoryStore.set(ipKey, (memoryStore.get(ipKey) ?? 0) + actualCost);
 }
 
 /**

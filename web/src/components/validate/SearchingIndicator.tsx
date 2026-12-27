@@ -27,7 +27,8 @@ export default function SearchingIndicator({
     const interval = setInterval(() => {
       setElapsed((prev) => {
         const next = prev + 1;
-        if (next >= 120) onTimeout();
+        // A full research run takes minutes. The server gives up at 280s.
+        if (next >= 290) onTimeout();
         return next;
       });
     }, 1000);

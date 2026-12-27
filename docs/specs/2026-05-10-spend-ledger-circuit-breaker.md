@@ -109,8 +109,8 @@ Clients can branch on `reason` if they want to display different messaging or au
 
 | Scenario | Behaviour |
 |----------|-----------|
-| Upstash unreachable during `checkSpend` | Catch, log, return `allowed: true` with zeroed spend values (fail open) |
-| Upstash unreachable during `recordSpend` | Catch, log, swallow (ledger drift is acceptable) |
+| Upstash unreachable during `checkSpend` | Catch, log, check the in-memory count (changed 2026-12-27; it used to fail open, which switched the ceilings off) |
+| Upstash unreachable during `recordSpend` | Catch, log, count in memory (changed 2026-12-27) |
 | Env vars not set | Use defaults ($5 / $1) |
 | Env vars non-numeric or negative | Use defaults |
 | Local dev (no Upstash configured) | In-memory fallback `Map<string, number>` — per-instance, not shared. Documented as dev-only. |
