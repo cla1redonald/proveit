@@ -13,41 +13,6 @@
 
 @layer base {
   :root {
-    /* ── shadcn/ui HSL channel values (space-separated, no commas) ──
-       Updated to align with Roami palette. Currently unused at runtime
-       (no @theme block; components reference the custom bg and text
-       variables directly), but kept in sync so any future shadcn primitive
-       inherits the right palette. */
-    --background:    13 20 28;     /* #0d141c — Roami midnight */
-    --foreground:    240 238 232;  /* #f0eee8 — Roami mist */
-
-    --card:          17 26 36;     /* #111a24 — Roami ink */
-    --card-foreground: 240 238 232;
-
-    --popover:       26 40 50;     /* #1a2832 — Roami tay */
-    --popover-foreground: 240 238 232;
-
-    --primary:       196 149 106; /* #c4956a — Roami copper */
-    --primary-foreground: 17 26 36;
-
-    --secondary:     17 26 36;
-    --secondary-foreground: 106 138 138;
-
-    --muted:         17 26 36;
-    --muted-foreground: 106 138 138;
-
-    --accent:        26 40 50;
-    --accent-foreground: 240 238 232;
-
-    --destructive:   160 64 64;     /* #a04040 — Roami error */
-    --destructive-foreground: 240 238 232;
-
-    --border:        224 217 207 / 0.12;  /* warm alpha (Roami stone) */
-    --input:         224 217 207 / 0.12;
-    --ring:          196 149 106;          /* Roami copper */
-
-    --radius: 0.5rem;  /* Roami radius-md */
-
     /* ── ProveIt brand variables (now mapped to Roami tokens) ── */
 
     /* Background scale — Roami dark palette */

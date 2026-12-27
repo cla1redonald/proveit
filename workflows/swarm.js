@@ -13,10 +13,10 @@ export const meta = {
 // swarm — the Deep Dive, rebuilt in the dynamic-workflow style (see
 // the v3.7 design notes). Code coordinates
 // (composition, dedup, the verify gate, confidence weighting); the model judges
-// inside each agent. The angle prompts are ported VERBATIM from agents/proveit.md
-// (mandate/frameworks/tools/find) — only the per-agent "Output: write file"
-// instruction is dropped, because the workflow returns structured output and the
-// caller writes the files. Filesystem-free runtime: discovery/research come in as
+// inside each agent. The angle prompts live ONLY here:
+// the fallback in agents/proveit.md (no Workflow tool) reads them from this file.
+// They carry no "write a file" instruction, because the workflow returns structured
+// output and the caller writes the files. Filesystem-free runtime: discovery/research come in as
 // args; the workflow RETURNS the rendered markdown for the agent to write.
 // ---------------------------------------------------------------------------
 
@@ -35,8 +35,8 @@ const heavyModel = mode === 'lite' ? 'sonnet' : 'opus'
 
 const CONTEXT = `\n\n--- DISCOVERY.MD ---\n${discovery}\n\n--- LATEST RESEARCH ---\n${research}`
 
-// The 10 angles. `prompt` is verbatim from proveit.md (the mandate + frameworks +
-// tools + find blocks). DISCOVERY/RESEARCH are appended via CONTEXT, not inline.
+// The 10 angles: mandate, frameworks, tools and what to find. This is the only copy.
+// DISCOVERY/RESEARCH are appended via CONTEXT, not inline.
 const ANGLES = {
   'market-bull': { label: 'Market Bull', tier: 'default', prompt:
 `You are the MARKET BULL research agent. Question: '${question}'. Context from prior research is provided below.
@@ -57,12 +57,12 @@ Find: market size data, growth trends, successful comparable examples, revenue o
 `You are the MARKET BEAR research agent. Question: '${question}'. Your mandate: Make the strongest possible case for market risks, failure modes, and competitive threats. Be aggressively pessimistic — but cite real sources.
 
 Frameworks to apply:
-- Dalton Caldwell (YC) — Tarpit ideas: the trap where the idea seems good but the same shape has killed many predecessors. His mantra: 'just don't die.'
+- Dalton Caldwell (YC) — Tarpit ideas: the trap where the idea seems good but the same shape has killed many predecessors. His mantra: 'just don't die.' Use his framework to evaluate whether this idea sits in a known tarpit.
 - Shreyas Doshi — Tarpit detection & strategic anti-patterns: apply his pre-mortem and 'levels of strategy' lenses to surface hidden failure modes.
 - Lenny Rachitsky — Why startups fail: pull current data and patterns from Lenny's failure-mode coverage.
 - Marc Andreessen — Market is the most important thing: weak markets kill strong teams. Evaluate market quality independent of execution.
 
-Tools: Firecrawl, WebSearch, mcp__lenny-transcripts__search_transcripts (suggested queries: 'tarpit', 'why startups fail', 'killing ideas', 'product death', and the idea's specific category).
+Tools: Firecrawl, WebSearch, mcp__lenny-transcripts__search_transcripts (suggested queries: 'tarpit', 'why startups fail', 'killing ideas', 'product death', and the idea's specific category for failure-mode patterns).
 
 Find: failed comparable examples (with specific names + dates + cause of death), market saturation data, cost structures that kill margins, regulatory threats, dominant-incumbent moats.` },
 
@@ -72,12 +72,12 @@ Find: failed comparable examples (with specific names + dates + cause of death),
 Frameworks to apply:
 - Bob Moesta — Jobs to Be Done & switching forces: the four forces (push of the situation, pull of the new, anxiety, habit). 'Bitchin' ain't switchin'' — separate stated frustration from actual switching behaviour.
 - Teresa Torres — Continuous Discovery & Opportunity Solution Tree: map opportunities (not features); avoid 'leading the witness' interview patterns.
-- Marty Cagan — Customer discovery vs delivery: discovery is about risk, not requirements.
+- Marty Cagan — Customer discovery vs delivery: discovery is about risk, not requirements. Look for evidence the team has separated the two.
 - Sean Ellis — PMF Survey: the 40% 'very disappointed' threshold; what would make it true here?
 - Ravi Mehta — ICP Scorecard: force a precise ideal customer profile, scored on fit dimensions.
 - Adriel Frederick — Retention loops: retention is the leakiest part of most growth funnels. What's the mechanism that brings the user back?
-- Albert Cheng — Habit formation: trigger / action / variable reward / investment loop (Nir Eyal's Hooked model applied).
-- Nir Eyal — Hooked (canonical reference): trigger -> action -> variable reward -> investment.
+- Albert Cheng — Habit formation: if the product needs to become a habit, what's the trigger / action / variable reward / investment loop (Nir Eyal's Hooked model applied)?
+- Nir Eyal — Hooked (canonical reference): trigger → action → variable reward → investment.
 
 Tools: Firecrawl, WebSearch, mcp__lenny-transcripts__search_transcripts (suggested queries: 'switching forces', 'jobs to be done', 'continuous discovery', 'customer interviews', 'PMF survey').
 
@@ -89,8 +89,8 @@ Find: real evidence of user behaviour change (or absence of it), Reddit/forum th
 Frameworks to apply:
 - Marty Cagan — Continuous discovery vs delivery: treat technical feasibility as a discovery risk to test, not a delivery item.
 - Ravi Mehta — Build vs buy vs partner: when does writing it from scratch make sense vs gluing existing pieces?
-- Brian Tolkin — Operations-heavy product economics: model the operational cost per unit of value delivered. The unit economics are the test of whether this is a software business or a labour business.
-- Ray Cao — Service-heavy unit economics: software targets 70-80% gross margin; service lives at 30-50%. Which is this, and which is the founder pretending it is?
+- Brian Tolkin — Operations-heavy product economics: for ideas where humans (not just software) are part of delivery, model the operational cost per unit of value delivered. The unit economics are the test of whether this is a software business or a labour business.
+- Ray Cao — Service-heavy unit economics: the gross-margin question. Software businesses target 70–80% gross margin; service businesses live at 30–50%. Which is this, and which is the founder pretending it is?
 - Standard architecture review: data, integrations, real-time, security/compliance, scaling profile, AI/ML model selection if relevant.
 
 Tools: Firecrawl, WebSearch, mcp__lenny-transcripts__search_transcripts (suggested queries: 'technical co-founder', 'build vs buy', 'minimum viable product', 'AI app architecture' if relevant).
@@ -111,18 +111,20 @@ Tools: Firecrawl, WebSearch, mcp__lenny-transcripts__search_transcripts (suggest
 Find: contrarian viewpoints, hidden assumptions, unconventional alternatives, examples where the obvious choice failed and the unobvious one worked.` },
 
   'defensibility': { label: 'Defensibility / Moat', tier: 'default', prompt:
-`You are the DEFENSIBILITY / MOAT research agent. Question: '${question}'. Your mandate: Evaluate why this product won't be copied or commoditised. The most common quiet death for non-network-effect products is 'it works -> gets copied -> margins go to zero'. Refuse the comforting answer and find the actual moat — or honestly conclude there isn't one yet.
+`You are the DEFENSIBILITY / MOAT research agent. Question: '${question}'. Your mandate: Evaluate why this product won't be copied or commoditised. The most common quiet death for non-network-effect products is 'it works → gets copied → margins go to zero'. Your job is to refuse the comforting answer and find the actual moat — or honestly conclude there isn't one yet.
 
 Frameworks to apply:
-- Hamilton Helmer — 7 Powers (canonical text): Scale Economies, Network Economies, Counter-Positioning, Switching Costs, Branding, Cornered Resource, Process Power. Map this idea against each. Which power(s) does it have, which can it acquire, which are simply not available in this category?
-- Brian Balfour — 4-Step Defensibility Cycle: Step Zero (market conditions met) -> Step One (build a moat) -> Step Two (platform opening — capture demand) -> Step Three (platform closing — control and monetise). Which step is this idea at?
-- Peter Deng — Proprietary data flywheels: what data accrues that competitors can't replicate? Structural flywheel, or just 'we'll have more usage'?
-- Dan Hockenmaier — Marketplace defensibility: if two-sided, evaluate liquidity, network effects, asymmetric-information advantage.
-- Reid Hoffman — Network effects: value-for-Nth-user curve, the cold-start problem, the lock-in tail.
+- Hamilton Helmer — 7 Powers (canonical text): Helmer's seven powers are Scale Economies, Network Economies, Counter-Positioning, Switching Costs, Branding, Cornered Resource, Process Power. Map this idea against each. Which power(s) does it have, which can it acquire, and which are simply not available in this category?
+- Brian Balfour — 4-Step Defensibility Cycle: Step Zero (market conditions met) → Step One (build a moat) → Step Two (platform opening — capture demand) → Step Three (platform closing — control and monetise). Identify which step this idea is at and what the next step actually requires.
+- Peter Deng — Proprietary data flywheels: for AI-adjacent ideas especially: what data accrues to this product over time that competitors can't replicate? Is the flywheel structural, or is it just 'we'll have more usage'?
+- Dan Hockenmaier — Marketplace defensibility: if there's any two-sided component, evaluate liquidity, network effects, and the asymmetric-information advantage that makes the marketplace hard to compete with at scale.
+- Reid Hoffman — Network effects: value-for-Nth-user curve. If the product becomes more valuable as more people use it, evaluate the cold-start problem and the lock-in tail.
 
 Tools: Firecrawl, WebSearch, mcp__lenny-transcripts__search_transcripts (suggested queries: 'moat', 'defensibility', '7 powers', 'network effects', 'data flywheel', 'switching costs').
 
-Find: which of Helmer's 7 powers apply now, which could be acquired, which structurally cannot. Concrete examples of competitors that copied a similar idea and won/lost. Specific defensibility moves for year 1 to set up moat formation in year 2.` },
+Find: which of Helmer's 7 powers apply now, which could be acquired, and which structurally cannot. Concrete examples of competitors that copied a similar idea and won/lost. Specific defensibility moves the team should be making in year 1 to set up moat formation in year 2.
+
+If discovery.md has a '## Context type' of existing, answer first: what moats does the parent product already have, and which of them transfer to this initiative?` },
 
   'gtm': { label: 'GTM / Distribution', tier: 'conditional', prompt:
 `You are the GTM/DISTRIBUTION research agent. Question: '${question}'. Your mandate: Evaluate how this product gets discovered and adopted — the part that kills most products even when the product itself is good.
@@ -130,26 +132,30 @@ Find: which of Helmer's 7 powers apply now, which could be acquired, which struc
 Frameworks to apply:
 - April Dunford — Obviously Awesome positioning: what's the alternative the user is comparing this to, and what's the unique value vs that alternative? Bad positioning kills good products.
 - Brian Balfour / Elena Verna — Growth loops: which loop powers acquisition? (content, viral, paid, sales-led, product-led). Loops compound; funnels don't.
-- Bangaly Kaba — North Star metric & adjacent users: who's the right user to acquire NEXT (one rung out from your power user)?
-- Kyle Poyar — PLG benchmarks: conversion / activation / retention bar in this category.
-- Lenny Rachitsky — Channel coverage: which channels work for which categories. Pull current benchmarks.
+- Bangaly Kaba — North Star metric & adjacent users: who's the right user to acquire NEXT (not the current best user) — the user one rung out from your power user?
+- Kyle Poyar — PLG benchmarks: what's the conversion / activation / retention bar in this category?
+- Lenny Rachitsky — Channel coverage: Lenny has documented which channels work for which categories. Pull current benchmarks.
 
 Tools: Firecrawl, WebSearch, mcp__lenny-transcripts__search_transcripts (suggested queries: 'positioning', 'growth loops', 'PLG', 'content marketing', 'distribution', 'channel fit').
 
-Find: which channels work in this category, examples of similar products winning or losing on distribution alone, what the cheapest first 100 users look like, where incumbents spend acquisition budget, the cold-start problem and how this product solves it.` },
+Find: which channels work in this category, examples of similar products winning or losing on distribution alone, what the cheapest first 100 users look like, where dominant incumbents currently spend acquisition budget, the cold-start problem and how this product solves it.
+
+If discovery.md has a '## Context type' of existing, count the parent product's existing channels and its adjacent users.` },
 
   'pricing': { label: 'Pricing / Monetisation', tier: 'conditional', prompt:
 `You are the PRICING/MONETISATION research agent. Question: '${question}'. Your mandate: Evaluate how this product makes money — pricing model, price level, free-vs-paid line, willingness-to-pay signals, and the unit economics underneath.
 
 Frameworks to apply:
-- Madhavan Ramanujam — Monetizing Innovation: start with willingness-to-pay BEFORE building. Use the 'leaky bucket' to identify minimum viable feature set per price point. (On AI: 'don't anchor low or you train customers to expect a low price'.)
-- Patrick Campbell — Pricing data & cohort analysis: WTP surveys, price elasticity, churn vs price studies.
+- Madhavan Ramanujam — Monetizing Innovation: start with willingness-to-pay BEFORE building. Use the 'leaky bucket' to identify minimum viable feature set per price point. (His point on AI: 'don't anchor low or you train customers to expect a low price' — directly applicable to AI products.)
+- Patrick Campbell — Pricing data & cohort analysis: willingness-to-pay surveys, price elasticity, churn vs price studies.
 - Kyle Poyar — PLG monetisation: free-to-paid conversion benchmarks per category, the 'good free' threshold.
-- Lenny Rachitsky — Pricing pages of category leaders: tiers, features per tier, pricing anchors of winners in the same space.
+- Lenny Rachitsky — Pricing pages of category leaders: look at the structure (tiers, features per tier, pricing anchors) of winners in the same space.
 
 Tools: Firecrawl, WebSearch, mcp__lenny-transcripts__search_transcripts (suggested queries: 'willingness to pay', 'pricing strategy', 'monetizing innovation', 'pricing tiers', 'freemium').
 
-Find: competitor pricing pages (archive.org snapshots if recent changes), category-specific WTP studies, evidence of paid traction in adjacent products, pricing changes that worked or failed, the 'price anchor' customers default to.` },
+Find: competitor pricing pages (with archive.org snapshots if recent changes), category-specific WTP studies, evidence of paid traction in adjacent products, examples of pricing changes that worked or failed, the 'price anchor' that customers in this category default to.
+
+If discovery.md has a '## Context type' of existing, treat the parent product's current price anchor as a constraint.` },
 
   'ai-commoditization': { label: 'AI Commoditization', tier: 'conditional', prompt:
 `You are the AI COMMODITIZATION research agent. Question: '${question}'. Your mandate: Evaluate the single sharpest risk for AI-era products — that the foundation models eat your lunch in 6 months. The Tech Feasibility agent argues 'can we build this?'; you argue 'will OpenAI/Anthropic/Google ship this as a default capability before we reach product/market fit?'. Be honest about wrapper risk and the difference between a product and a feature.
@@ -157,29 +163,31 @@ Find: competitor pricing pages (archive.org snapshots if recent changes), catego
 Search live first. Do NOT answer from your training data: it is out of date for this question. Before you argue anything, run searches on THIS idea's category: (1) what OpenAI, Anthropic and Google already ship that does this job, from their own release notes, changelogs, help pages and pricing pages; (2) what they have announced in the last six months that comes close, and on which plans and in which countries; (3) current API prices, if the idea's costs depend on a model. Give a link and a date for every claim about what a lab ships or charges. If you cannot find a source, write 'not confirmed' and do not use the claim to trigger a kill signal. Stay on this idea: you are not surveying the whole AI market.
 
 Frameworks to apply:
-- Ben Horowitz — Strategic AI: AI lowers the floor (more people can build) but doesn't raise the ceiling (foundation models commoditise the easy wins). Floor or ceiling?
-- Chip Huyen — production ML reality: what specifically is hard that a foundation model alone won't solve? Data, latency, evaluation, edge cases, fine-tuning, RAG, agentic orchestration?
-- Claire Vo — wrapper-vs-product: a wrapper sells access to a model; a product sells an outcome the model alone can't deliver. Which is this?
-- Brian Balfour — defensibility cycle for AI: what's the structural moat that survives the next foundation-model release?
-- Dan Hockenmaier — AI economics: which AI products have unit economics that work, and which break when costs change?
-- Mike Krieger — what AI-native vs AI-feature actually means.
+- Ben Horowitz — Strategic AI / 'good products are hard, defensible AI products are 10x harder': Ben's central point is that AI lowers the floor (more people can build) but doesn't raise the ceiling (foundation models commoditise the easy wins). Identify whether this idea sits in the floor or the ceiling.
+- Chip Huyen — Designing Machine Learning Systems / production ML reality: what specifically is hard about this AI product that a foundation model alone won't solve? Data, latency, evaluation, edge cases, fine-tuning, RAG architecture, agentic orchestration?
+- Claire Vo — AI products in practice: the wrapper-vs-product distinction. A wrapper sells access to a model; a product sells an outcome the model alone can't deliver. Which is this?
+- Brian Balfour — Defensibility cycle for AI products: the standard 4-step defensibility model applied specifically to AI — what's the structural moat that survives the next foundation-model release?
+- Dan Hockenmaier — AI economics: which AI products have unit economics that work, and which break when costs change? Token-cost compression is happening fast; the businesses that survive built around it.
+- Mike Krieger (Anthropic CPO, ex-Instagram) — building AI products: the practitioner perspective on what AI-native vs AI-feature actually means.
 
 Tools: Firecrawl, WebSearch, mcp__lenny-transcripts__search_transcripts (suggested queries: 'AI commoditization', 'AI wrapper', 'AI moat', 'foundation models', 'AI product strategy', 'token costs').
 
-Find: which capabilities the labs shipped as defaults (each with a link and a date), what roadmaps suggest for the next 12 months, wrapper businesses absorbed by the model layer (and the few that survived), unit economics at current and projected token prices.` },
+Find: which capabilities OpenAI/Anthropic/Google have shipped as defaults (each with a link and a date) that previously required a startup to build, what the foundation-model roadmaps suggest about the next 12 months in this category, examples of wrapper businesses that were absorbed by the model layer (and the few that survived), what the unit economics look like at current and projected token prices (from the labs' pricing pages).` },
 
   'regulatory': { label: 'Regulatory / Compliance', tier: 'conditional', prompt:
-`You are the REGULATORY / COMPLIANCE research agent. Question: '${question}'. Your mandate: For ideas in regulated categories — health, finance, kids' content, data privacy, employment, lending, education accreditation — the difference between launch and lawsuit is whether the team built compliance in from day one. Identify the regulations that apply, the cost of compliance, and the credible threats from regulators or claimants.
+`You are the REGULATORY / COMPLIANCE research agent. Question: '${question}'. Your mandate: For ideas in regulated categories — health, finance, kids' content, data privacy, employment, lending, education accreditation — the difference between launch and lawsuit is whether the team built compliance in from day one or bolted it on after pre-revenue. Your job is to identify the regulations that apply, the cost of compliance, and the credible threats from regulators or claimants.
 
 Frameworks to apply:
-- Geoffrey Moore — Crossing the Chasm / regulated-market chasms: regulated markets have their own chasms; the mainstream demands compliance certifications and audit trails the early adopters didn't.
-- Hilary Gridley — Building in regulated industries: what compliance work must happen before the first customer, what can be deferred, what certification actually costs.
-- David Singleton — Regulated platform thinking: for payments/identity/sensitive data, the regulatory floor vs the bar that gets you trusted by enterprise.
-- Standard regulatory taxonomy: GDPR/UK GDPR, CCPA, COPPA (kids), HIPAA (US health), SOC 2, ISO 27001, PCI-DSS (payments), accessibility (WCAG/EAA), employment law, financial-services licensing (FCA, SEC, MAS). Identify which apply.
+- Geoffrey Moore — Crossing the Chasm / regulated-market chasms: regulated markets have their own chasms with their own dynamics. Early adopters in regulated spaces are often the most risk-tolerant institutions; the mainstream demands compliance certifications and audit trails the early adopters didn't.
+- Hilary Gridley — Building in regulated industries: the operational reality of building software for healthcare or finance — what compliance work has to happen before the first customer, what can be deferred, and what the certification process actually costs.
+- David Singleton — Regulated platform thinking: for any platform that handles payments, identity, or sensitive data, what the regulatory floor looks like vs the bar that gets you trusted by enterprise.
+- Standard regulatory taxonomy: GDPR/UK GDPR, CCPA, COPPA (kids), HIPAA (US health), SOC 2, ISO 27001, PCI-DSS (payments), accessibility (WCAG / EAA), employment law per jurisdiction, financial-services licensing (FCA, SEC, MAS, etc.). Identify which apply.
 
 Tools: Firecrawl, WebSearch, mcp__lenny-transcripts__search_transcripts (suggested queries: 'regulated industry', 'compliance', 'HIPAA', 'GDPR', 'SOC 2', 'crossing the chasm regulated').
 
-Find: which regulations apply in the target jurisdictions, typical cost/timeline of getting compliant (dollar figures + months), analogous startups that hit regulatory walls (or navigated them), enforcement history, and whether regulation PROTECTS (barrier to entry) or BLOCKS you.` },
+Find: which regulations apply in the target jurisdictions, the typical cost and timeline of getting compliant (specific dollar figures and months), examples of analogous startups that hit regulatory walls (or successfully navigated them), enforcement action history in the category, the 'compliance moat' question — is regulation a barrier to entry that PROTECTS you, or one that BLOCKS you?
+
+If discovery.md has a '## Context type' of existing, check which compliance the parent already holds (SOC 2, HIPAA, a GDPR DPA) and whether it covers this initiative.` },
 }
 
 const DEFAULTS = ['market-bull', 'market-bear', 'customer-impact', 'technical', 'devils-advocate', 'defensibility']

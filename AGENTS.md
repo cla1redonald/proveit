@@ -17,10 +17,10 @@ The AI commoditization check asks whether the big AI companies will build an ide
 ## How to Use
 
 ```
-/proveit [your idea]
+/proveit:proveit [your idea]
 ```
 
-Or just `/proveit` to resume an existing session (reads `discovery.md`).
+Or just `/proveit:proveit` to resume an existing session (reads `discovery.md`).
 
 **Where to run it:** In the PM's own project directory (not inside `~/proveit/`). ProveIt creates `discovery.md` in the current working directory.
 

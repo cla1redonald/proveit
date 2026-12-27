@@ -61,7 +61,7 @@ Server-side libraries (src/lib/, all "server-only" where applicable)
 ├── streaming.ts                           — line-based stream parser shared by hooks
 ├── markdown.ts                            — discovery.md generation for download
 ├── session.ts                             — localStorage schema + CRUD
-└── utils.ts                               — cn() + getRelativeTime()
+└── utils.ts                               — getRelativeTime()
 
 API Route Handlers (server-side only)
 ├── POST /api/fast                         — single-shot Fast Check (rate-limited 10/min)
