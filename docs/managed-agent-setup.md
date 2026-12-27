@@ -58,7 +58,8 @@ You need Node 22 and an Anthropic API key. Run `npm ci` once, then:
 | `node scripts/frontier-monitor.mjs test` | Starts one real run, waits, and reports its cost |
 | `node scripts/frontier-monitor.mjs pause` | Stops scheduled runs. `unpause` starts them again |
 
-The script asks for keys without showing them, and never stores them.
+The script asks for keys without showing them, and never stores them. Nothing appears as you paste. If a key is left
+empty, the script stops and changes nothing.
 
 **Merging a change to the instructions does not make it live.** The schedule stays on the version it was given until you
 run `apply`.

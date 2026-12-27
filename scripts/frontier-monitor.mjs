@@ -211,11 +211,12 @@ function askHidden(question) {
   process.stdout.write(`${question} (hidden, then Enter): `);
   const silent = new Writable({ write: (_chunk, _encoding, done) => done() });
   const reader = createInterface({ input: process.stdin, output: silent, terminal: true });
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     reader.question('', (answer) => {
       reader.close();
       process.stdout.write('\n');
-      resolve(answer.trim());
+      if (answer.trim()) resolve(answer.trim());
+      else reject(new Error(`Nothing was entered for: ${question}. Nothing was changed. Run the command again.`));
     });
   });
 }
