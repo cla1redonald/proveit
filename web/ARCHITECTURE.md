@@ -368,7 +368,7 @@ const FastCheckSchema = z.object({
 ```typescript
 const MessageSchema = z.discriminatedUnion("role", [
   z.object({ role: z.literal("user"), content: z.string().min(1).max(10_000) }),
-  z.object({ role: z.literal("assistant"), content: z.string().min(1).max(60_000) }),
+  z.object({ role: z.literal("assistant"), content: z.string().min(1).transform((c) => c.slice(0, 60_000)) }),
 ]);
 
 const ChatRequestSchema = z.object({
@@ -781,7 +781,7 @@ All Route Handler inputs are validated with Zod before any downstream processing
 
 Additional validation rules:
 - `idea` field: strip leading/trailing whitespace before validation
-- `messages[].content`: strip leading/trailing whitespace, enforce max 10,000 chars per user message (60,000 for Claude's own replies, which come back as history) to prevent prompt injection via very long messages
+- `messages[].content`: strip leading/trailing whitespace, enforce max 10,000 chars per user message (Claude's own replies, which come back as history, are cut to 60,000) to prevent prompt injection via very long messages
 - `sessionId`: alphanumeric + hyphens only (`/^[a-zA-Z0-9-]+$/`), max 100 chars
 
 ### Prompt Injection Mitigation

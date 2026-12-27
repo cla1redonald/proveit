@@ -288,6 +288,7 @@ export default function ChatInterface() {
   });
   const killSignalsRef = useRef<KillSignal[]>([]);
   const messageCountRef = useRef(0);
+  const researchRunningRef = useRef(false);
 
   // Resume from localStorage
   const handleResume = useCallback(() => {
@@ -377,6 +378,7 @@ export default function ChatInterface() {
 
       let researchText = "";
       let finished = false; // the server sends "done" only when research completed
+      researchRunningRef.current = true;
       await startStream(
         "/api/chat",
         {
@@ -394,6 +396,8 @@ export default function ChatInterface() {
           handleEvent(event);
         }
       );
+
+      researchRunningRef.current = false;
 
       if (finished && researchText.trim().length > 0) {
         // Research is over even if Claude forgot to announce the next phase
@@ -524,8 +528,9 @@ export default function ChatInterface() {
     stopStream();
     setIsSearching(false);
     // Commit partial message if any. Half-finished research is dropped instead:
-    // runResearch goes back to where it started, ready to run again.
-    if (currentMessage.trim().length > 0 && activeSession && activeSession.phase !== "research") {
+    // runResearch goes back to where it started, ready to run again. (The phase
+    // can't tell us: it moves to findings just before research is done.)
+    if (currentMessage.trim().length > 0 && activeSession && !researchRunningRef.current) {
       const partialMsg: Message = {
         id: nanoid(),
         role: "assistant",

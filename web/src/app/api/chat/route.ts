@@ -24,10 +24,10 @@ function secondsUntilNextUtcDay(): number {
 }
 
 // Claude's own replies come back as history and can be long (a research summary
-// especially), so they get a higher limit than what a person types.
+// especially), so they are shortened if need be, never refused.
 const MessageSchema = z.discriminatedUnion("role", [
   z.object({ role: z.literal("user"), content: z.string().min(1).max(10_000) }),
-  z.object({ role: z.literal("assistant"), content: z.string().min(1).max(60_000) }),
+  z.object({ role: z.literal("assistant"), content: z.string().min(1).transform((c) => c.slice(0, 60_000)) }),
 ]);
 type ChatMessage = z.infer<typeof MessageSchema>;
 

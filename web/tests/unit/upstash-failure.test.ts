@@ -42,6 +42,17 @@ describe("a broken Upstash", () => {
     expect(blocked.allowed).toBe(false);
     expect(blocked.reason).toBe("per_ip_cap");
   });
+
+  it("counts on from the last known total when Upstash fails later", async () => {
+    vi.mocked(fetch).mockImplementation(async (_url, init) => {
+      const body = JSON.parse(String(init?.body));
+      const one = { result: "0.9" };
+      return new Response(JSON.stringify(Array.isArray(body[0]) ? body.map(() => one) : one), { status: 200 });
+    });
+    expect((await checkSpend("1.1.1.1", 0.05)).ipSpendUsd).toBeCloseTo(0.9, 5);
+    vi.mocked(fetch).mockRejectedValue(new Error("down"));
+    expect((await checkSpend("1.1.1.1", 0.5)).reason).toBe("per_ip_cap");
+  });
 });
 
 describe("costFromUsage", () => {

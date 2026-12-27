@@ -53,4 +53,24 @@ describe("ChatInterface research", () => {
     expect(screen.queryByRole("button", { name: /run research/i })).toBeNull();
     expect(screen.getByRole("textbox")).toBeEnabled();
   });
+
+  it("drops the answer when stopped just before it finishes", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => new Response(
+      new ReadableStream({
+        start(c) {
+          c.enqueue(new TextEncoder().encode('Half an answer.\ndata: {"type":"phase_change","phase":"findings"}\n'));
+          init.signal!.addEventListener("abort", () => c.error(new DOMException("stopped", "AbortError")));
+        },
+      })
+    )));
+    render(<ChatInterface />);
+    fireEvent.click(await screen.findByRole("button", { name: /resume session/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /run research/i }));
+    await screen.findByText(/half an answer/i);
+    fireEvent.click(screen.getByRole("button", { name: /stop/i }));
+
+    await screen.findByRole("button", { name: /run research/i });
+    expect(stored().messages).toHaveLength(2);
+    expect(stored().phase).toBe("research");
+  });
 });

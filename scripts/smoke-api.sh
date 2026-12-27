@@ -3,13 +3,16 @@
 # check, then fails validation with a 400, so Claude is never called. Anything else is a fault.
 set -u
 fail=0
+body=$(mktemp); trap 'rm -f "$body"' EXIT
 for path in /api/fast /api/chat; do
-  code=$(curl -sS -m 30 -o /dev/null -w '%{http_code}' -X POST \
+  code=$(curl -sS -m 30 -o "$body" -w '%{http_code}' -X POST \
     -H 'content-type: application/json' --data '{}' "${BASE_URL%/}$path")
-  # 503 means today's spend ceiling is reached and 429 that the limiter is counting: both work.
-  case "$code" in
-    400|429|503) echo "smoke-api: POST $path gave $code, as expected" ;;
-    *) echo "::error::smoke-api: POST $path gave $code, expected 400"; fail=1 ;;
-  esac
+  if [ "$code" = 400 ] || [ "$code" = 429 ]; then
+    echo "smoke-api: POST $path gave $code, as expected"
+  elif [ "$code" = 503 ] && grep -qE '"reason": ?"(global_cap|per_ip_cap)"' "$body"; then
+    echo "smoke-api: POST $path gave 503 because today's spend ceiling is reached, which is working"
+  else
+    echo "::error::smoke-api: POST $path gave $code, expected 400"; fail=1
+  fi
 done
 exit $fail

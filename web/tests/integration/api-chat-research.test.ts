@@ -93,6 +93,9 @@ describe("POST /api/chat, research", () => {
     const long = "a".repeat(30_000);
     const ok = await post({ messages: [{ role: "user", content: "Hi" }, { role: "assistant", content: long }, { role: "user", content: "Next" }] });
     expect(ok.status).toBe(200);
+    const huge = await post({ messages: [{ role: "user", content: "Hi" }, { role: "assistant", content: "a".repeat(90_000) }, { role: "user", content: "Next" }] });
+    expect(huge.status).toBe(200);
+    expect(create.mock.calls[1][0].messages[1].content).toHaveLength(60_000);
     expect((await post({ messages: [{ role: "user", content: long }] })).status).toBe(400);
   });
 

@@ -122,6 +122,9 @@ export async function checkSpend(
       ]);
       globalSpendUsd = parseFloat(String(globalRaw ?? 0)) || 0;
       ipSpendUsd = parseFloat(String(ipRaw ?? 0)) || 0;
+      // If Upstash fails later, count on from the last known totals, not from zero
+      memoryStore.set(globalKey, globalSpendUsd);
+      memoryStore.set(ipKey, ipSpendUsd);
     } else {
       globalSpendUsd = memoryStore.get(globalKey) ?? 0;
       ipSpendUsd = memoryStore.get(ipKey) ?? 0;
