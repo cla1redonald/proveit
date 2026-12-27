@@ -8,7 +8,7 @@ ProveIt is an evidence-based product validation tool for product managers. It ta
 
 It exists as **two surfaces** that share the same methodology:
 
-- **A Claude Code plugin** (`/proveit`) — full-fidelity, runs locally, agents have access to web search, [Lenny's Podcast MCP](https://github.com/akshayvkt/lenny-mcp) for current PM expert priors, optional cross-model review via an independent OpenAI model (GPT-6.3 Astra by default), and a slide deck. This README covers the plugin.
+- **A Claude Code plugin** (`/proveit`) — full-fidelity, runs locally, agents have access to web search, optional cross-model review via an independent OpenAI model (GPT-6.3 Astra by default), and a slide deck. This README covers the plugin.
 - **A web app** at **[https://proveit.tools/]** — public, no install, single-shot Fast Check or full conversational validation. See [`web/README.md`](web/README.md).
 
 ---
@@ -82,7 +82,7 @@ Additional commands:
 
 ## Methodology
 
-ProveIt's discovery questions and swarm agents apply named frameworks from product expert thinkers — many sourced live during research from [Lenny's Podcast](https://www.lennysnewsletter.com/podcast) via the [`lenny-mcp`](https://github.com/akshayvkt/lenny-mcp) integration. The agents both *carry* the embedded framework attributions AND *call* the MCP at runtime to pull current quotes from the relevant guests.
+ProveIt's discovery questions and swarm agents apply named frameworks from product expert thinkers (listed below), which are written into its instructions. If a [`lenny-mcp`](https://github.com/akshayvkt/lenny-mcp) server is connected, it also searches [Lenny's Podcast](https://www.lennysnewsletter.com/podcast) for quotes. The public one is down: see [Prerequisites](#prerequisites).
 
 | Framework | Creator | Used in |
 |-----------|---------|---------|
@@ -144,7 +144,7 @@ Each step is optional. To build, open the target repo in Claude Code and ask it 
 
 **Recommended MCP integrations:**
 - **Firecrawl** — deep web research and competitor analysis (required for serious research; ProveIt falls back to WebSearch/WebFetch without it)
-- **Lenny's Podcast MCP** (optional) — runtime PM expert priors. ProveIt carries on without it if it is missing or down. Install with `claude mcp add -t http -s user lenny-transcripts https://lenny-mcp.onrender.com/mcp`. Source: [akshayvkt/lenny-mcp](https://github.com/akshayvkt/lenny-mcp).
+- **Lenny's Podcast MCP** (optional) — runtime PM expert priors. The public server (`lenny-mcp.onrender.com`) has been shut down by its owner (checked 2026-12-27; reported in October), so there is nothing to install. ProveIt carries on without it. If you run your own copy, connect it as `lenny-transcripts`. Source: [akshayvkt/lenny-mcp](https://github.com/akshayvkt/lenny-mcp).
 
 **Optional:**
 - `OPENAI_API_KEY` — enables the cross-model review in Phase 6 and Phase 7 (an independent OpenAI model, GPT-6.3 Astra by default; override with `PROVEIT_REVIEW_MODEL` / `PROVEIT_REVIEW_EFFORT`). Put it in a `.env` file (in your project dir or `~/proveit/.env`) or export it in your shell — see `.env.example`. Skipped gracefully if missing.
