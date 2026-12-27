@@ -1483,7 +1483,7 @@ Pull from discovery + spec functional requirements. These are the states Claude 
 - Mono / data font (if specified): …
 - Logo: none yet — the "Logos" prompt in `claude-design-prompts.md` explores directions
 
-For PMs handing off to claude.ai/design specifically: "save these tokens once as a Design System on claude.ai/design (Design systems tab, top-level on the home page) — every subsequent project on the canvas can pull from it."]
+For PMs handing off to Claude Design specifically: "save these tokens once as a design system by asking Claude to create one in any conversation. You can then choose it whenever you make a design or slide deck. Manage it in Settings > Design Systems."]
 
 ## What NOT to do
 
@@ -1520,7 +1520,7 @@ For `contextType: existing` sessions, "What we're designing for" frames the chan
 
 ### Output 5: Claude Design Prompts (`claude-design-prompts.md`)
 
-A small library of paste-ready prompts the PM drops straight into the prompt box on claude.ai/design. Each prompt is fully populated with the PM's evidence, brand, voice, and "don't do this" constraints — no template syntax, no `[brackets]`, no follow-up needed.
+A small library of paste-ready prompts the PM drops straight into a Claude conversation with **Output > Design** selected. Each prompt is fully populated with the PM's evidence, brand, voice, and "don't do this" constraints — no template syntax, no `[brackets]`, no follow-up needed.
 
 > **Bracket resolution contract.** Before writing this file, ProveIt resolves every `[bracketed slot]` from the PM's actual `discovery.md` (including `## Inherited assets` for `contextType: existing` sessions), `design-brief.md` § Brand reference, `spec.md`, and `pre-mortem-[N].md`. The PM only ever sees the resolved file. An unresolved slot leaking into a paste-ready prompt is a defect — the PM would paste `[Idea Name]` literally into Claude Design.
 
@@ -1537,23 +1537,23 @@ Required structure for `claude-design-prompts.md`:
 ```markdown
 # Claude Design Prompts: [Idea Name]
 Generated: [date] from ProveIt validation
-For: claude.ai/design — paste any of these as the prompt for a new project on the canvas
+For: Claude Design, inside Claude. Paste any of these as the prompt for a new design
 
 ## How to use this file
 
-1. Open [claude.ai/design](https://claude.ai/design)
-2. Pick the project type matching the artefact you want (Slide deck / Prototype: Wireframe / Other)
-3. Name the project, hit Create
-4. Copy the prompt below for that artefact, paste into the prompt box, send
-5. (Optional but recommended) Set up the brand once as a Design System (top-level "Design systems" tab on the home page) — then it's available to every future project without re-pasting, or import an existing design system directly from GitHub/file
-6. Once a project exists, `/design-sync` links it bidirectionally to Claude Code for round-trip edits, and the canvas supports direct WYSIWYG editing — you don't have to re-paste a prompt for small tweaks
+1. Start a new conversation in [Claude](https://claude.ai) and select **Output > Design** in the message box. In Claude Code, use `/design` instead
+2. Copy the prompt below for the artefact you want, paste it in and send
+3. Make small changes directly on the canvas, without pasting the prompt again
+4. (Optional but recommended) Save the brand once as a design system by asking Claude to create one from the brand reference in `design-brief.md`. You can then choose it for later designs
+5. To build a finished design, open the menu under its name and choose **Hand off to Claude Code**
+
+The separate claude.ai/design site closed on 2026-12-14. Older projects can be moved or downloaded from the [Artifacts page](https://claude.ai/artifacts).
 
 ---
 
 ## 1. Stakeholder pitch deck (9 slides)
 
 **Use it when:** You need to make the case for [funding / building / partnering] to a leadership audience.
-**Mode in claude.ai/design:** Slide deck
 **Build time:** ~7-10 minutes
 
 ```text
@@ -1583,9 +1583,8 @@ I want to test brand consistency, so use these exact tokens for every slide and 
 ## 2. Wireframes — home + onboarding, mobile + desktop, all states
 
 **Use it when:** You need to test the user flow with a few real users, or hand a designer a starting point.
-**Mode in claude.ai/design:** Prototype → Wireframe
 **Build time:** ~5-7 minutes
-**Important:** the Wireframe mode wants to interview you first. The prompt below explicitly skips this — without that line, you'll get a question instead of wireframes.
+**Important:** Claude may ask questions before it draws. The prompt below tells it to skip them.
 
 ```text
 Wireframe the [home and onboarding screens / specific flow] for [Idea Name] — [one-line description].
@@ -1614,7 +1613,6 @@ Skip the interview — proceed directly to wireframes.
 ## 3. Logo concepts — three directions
 
 **Use it when:** Brand has a name but no logo yet, or you want to revisit the logo direction.
-**Mode in claude.ai/design:** Other (freeform)
 **Build time:** ~3 minutes
 **Note:** ProveIt doesn't generate logos itself — this prompt is the way to explore logo directions before committing to one.
 
@@ -1641,7 +1639,6 @@ Add a short rationale paragraph for each direction explaining the design choice 
 ## 4. Social cards / one-pagers — N stats on a 2×3 grid
 
 **Use it when:** You want shareable assets for posting validation evidence (social, internal, sales).
-**Mode in claude.ai/design:** Other (freeform)
 **Build time:** ~3 minutes
 
 ```text
@@ -1684,7 +1681,7 @@ After presenting the Gamma deck, validation playbook, and spec, present a clean 
 | `pre-mortem-N.md` | The PM, stakeholders | The 3 critical bets and explicit kill criteria. |
 | `scenarios-N.md` (if Wave 3 ran) | The PM | 3 future scenarios + paste-ready experiment artefacts. |
 | `design-brief.md` | Designers, Claude Design canvas, Figma, contract designers | Synthesis a designer can read on its own. Hero scenario, voice, brand pointer, what-not-to-do. |
-| `claude-design-prompts.md` | The PM (operational input for claude.ai/design) | Four paste-ready prompts: deck, wireframes, logos, social cards. Each pre-populated with the PM's evidence and brand. |
+| `claude-design-prompts.md` | The PM (prompts to paste into Claude Design) | Four paste-ready prompts: deck, wireframes, logos, social cards. Each pre-populated with the PM's evidence and brand. |
 
 ### Suggested closing message
 
@@ -1695,14 +1692,14 @@ After presenting the Gamma deck, validation playbook, and spec, present a clean 
 > - `pre-mortem-[N].md` — the 3 critical bets and explicit kill dates.
 > - `spec.md` — engineering PRD. Drops cleanly into Linear / Jira / Notion.
 > - `design-brief.md` — the synthesis a designer or stakeholder can read on its own (includes the brand reference).
-> - `claude-design-prompts.md` — paste-ready prompts for claude.ai/design.
+> - `claude-design-prompts.md` — paste-ready prompts for Claude Design.
 > - Gamma deck — the stakeholder narrative, ready to share.
 >
 > **Paths from here:**
 >
 > - **Build it** — run `/orchestrate` in this directory to kick off a [ShipIt V4](https://github.com/cla1redonald/shipit-v4) build. It reads `discovery.md` and `spec.md` as context.
 > - **Hand to engineering** — `spec.md` drops into your ticket queue.
-> - **Hand to design** — open [claude.ai/design](https://claude.ai/design), drop the brand tokens from `design-brief.md` § Brand reference into a Design System once (top-level "Design systems" tab — set up once, reuse across projects), and paste any prompt from `claude-design-prompts.md` to generate a deck, wireframes, logos, or social cards. When you want validation on a *new* direction, hit **Handoff to Claude Code** in any design's Share menu and run `/proveit` against it — the round-trip works.
+> - **Hand to design** — in a new [Claude](https://claude.ai) conversation, select **Output > Design** and paste any prompt from `claude-design-prompts.md` to generate a deck, wireframes, logos, or social cards. To reuse the brand, ask Claude to save `design-brief.md` § Brand reference as a design system. When you want validation on a *new* direction, open the menu under the design's name, choose **Hand off to Claude Code** and run `/proveit` against it.
 > - **Share the deck** — the Gamma presentation is ready for the stakeholder conversation.
 > - **Run the cheapest experiment first** — if Wave 3 ran, `scenarios-[N].md` has the prioritised experiment list with paste-ready artefacts.
 > - **Keep validating** — if any score wants more depth, we can loop back.
@@ -1715,7 +1712,7 @@ These two downstream tools have **non-overlapping** outputs:
 
 | Tool | Produces | Does NOT produce |
 |------|----------|------------------|
-| Claude Design | Decks, wireframes, screens, social cards, logos as exploratory directions, any 2D layout. Reads brand tokens or a saved Design System. Exports to PDF/PPTX, Canva, Adobe, Vercel, Replit, Wix, or standalone HTML/org URL. `/design-sync` links a project back to Claude Code for round-trip edits. | Engineering spec, marketing copy beyond what's in an artefact |
+| Claude Design | Decks, wireframes, screens, social cards, logos as exploratory directions, any 2D layout. Reads brand tokens or a saved design system. Exports to PDF, PPTX, PNG or HTML, and sends to tools such as Canva, Adobe, Vercel, Replit and Wix. **Hand off to Claude Code** passes a design to a codebase; `/design-sync` only publishes a design system to Claude. | Engineering spec, marketing copy beyond what's in an artefact |
 | Gamma | Stakeholder deck (the validation narrative) | UX, wireframes, engineering spec, brand identity |
 
 **Logos.** ProveIt doesn't produce logos. The "Logos" prompt in `claude-design-prompts.md` generates three exploratory directions with rationale, in vector/HTML, in ~3 minutes — the way to explore before committing to one.

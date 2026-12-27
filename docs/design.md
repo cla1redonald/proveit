@@ -1,11 +1,12 @@
 # ProveIt — Design Document
 
-**Version:** 3.8.1
-**Date:** 2026-08-06
+**Version:** 3.9.2
+**Date:** 2026-12-27
 **Author:** Claire Donald
 
 ## Changelog
 
+- **3.9.2 (2026-12-27):** Claude Design instructions updated. The separate claude.ai/design site closed on 2026-12-14 and designs now start inside Claude (Output > Design, or `/design` in Claude Code). Removed the old project types and the claim that `/design-sync` works in both directions.
 - **3.9.1 (2026-12-26):** The frontier monitor now corrects the snapshot's main sections and keeps one open PR, instead of adding a change-log note in a new PR each run. Runs have a $5 cap. `scripts/frontier-monitor.mjs` updates the live agent and schedule in place and replaces `deploy-frontier-agent.ts`, `frontier-ma-deploy.mjs` and `frontier-ma-test.mjs`, which could create a second agent or schedule.
 - **3.9.0 (2026-12-26)** — Kill-date check. `/proveit` now reads the `## Live bets` table on every resume and opens with any bet whose kill date has passed, records the result, and names the one next job. Live bets have a fixed table format (kill date, status, result) and now include the dated kill criteria. `/proveit:dashboard` gains a next-kill-date column that flags overdue ideas.
 - **3.8.1 (2026-08-06)** — Frontier-scan Managed Agent deployed for real, and its docs corrected. The lightweight `frontier-scan` announcement monitor (`agents/frontier-scan-agent.md`, Sonnet 5) now runs on an actual Anthropic scheduled deployment (`depl_01Gpjjk7u7H8HJNDzgCDYtL4`, cron `0 5 1,15 * *` UTC, first run 2026-08-15), created via the new `scripts/frontier-ma-deploy.mjs` (with `scripts/frontier-ma-test.mjs` for manual on-demand test runs that force a draft PR). This is the **lightweight monitor**, not the swarm workflow (which still runs in-session on Max, no API cost). Superseded the never-built `.github/workflows/frontier-scan.yml` CI-cron idea (removed a stale reference to it from `agents/proveit.md`). Corrected `docs/managed-agent-setup.md` (it had the swarm's cost/agent-count figures, a false deploy date, and a "daily" schedule), and updated the CLAUDE.md / AGENTS.md / README directory trees and their "no scheduled automation" notes to reflect the deployed monitor (which does bill the API wallet). The snapshot itself was refreshed to v4 the same day by the dynamic workflow (PR #85).
@@ -61,7 +62,7 @@ Brain Dump → Discovery → Research → Findings Review
                                                       ↓
                                               Next Steps (non-overlapping):
                                               - /orchestrate to build
-                                              - claude.ai/design for UX flows
+                                              - Claude Design for UX flows
                                               - share deck / hand spec to engineering
 ```
 
@@ -322,7 +323,7 @@ Design/Gamma boundary — two complementary tools with non-overlapping outputs:
 
 | Tool | Produces | Does NOT produce | When |
 |------|----------|------------------|------|
-| **Claude Design** (claude.ai/design canvas) | Product UX: wireframes, user flows, screens, interaction states, exploratory logo directions. Uses brand tokens as input. | Engineering spec, marketing copy | Phase 9 next-step — manual handoff |
+| **Claude Design** (inside Claude) | Product UX: wireframes, user flows, screens, interaction states, exploratory logo directions. Uses brand tokens as input. | Engineering spec, marketing copy | Phase 9 next-step — manual handoff |
 | **Gamma** | Stakeholder DECK: slides for leadership / funding / team. Uses brand for visual cohesion. | UX, engineering spec, brand identity, executable artefacts | Phase 8 Output 1 |
 
 The boundary is enforced in the relevant phase prompts: Claude Design handoff prompts pass the existing brand tokens as input (from `## Inherited assets` or the proposed tokens in `design-brief.md`); Gamma deck generation must not produce UX or engineering spec.
@@ -383,7 +384,7 @@ Four paste-ready prompt blocks pre-populated with the PM's evidence from the ses
 - **Logo exploration prompt** — three exploratory directions with rationale
 - **Social cards prompt** — for launch or stakeholder sharing
 
-Each block is a complete Claude prompt. The PM pastes it into a Design canvas on claude.ai/design and starts from evidence, not a blank brief.
+Each block is a complete Claude prompt. The PM pastes it into a Claude conversation with Output > Design selected and starts from evidence, not a blank brief.
 
 ### 9. Next Steps
 
@@ -391,7 +392,7 @@ ProveIt presents a clean closing with multiple parallel handoff paths:
 
 - **Build it** — run `/orchestrate` to kick off a full [ShipIt V4](https://github.com/cla1redonald/shipit-v4) build. It reads `discovery.md` and `spec.md` for context.
 - **Hand to engineering directly** — `spec.md` drops into Linear/Jira/Notion. Deck is for leadership.
-- **Hand to design (claude.ai/design canvas)** — paste one of the four prompt blocks from `claude-design-prompts.md` into the "Design systems" tab on claude.ai/design, or use the "Handoff to Claude Code" Share-menu button to hand off from a design session to the Claude Code runtime. The `design-brief.md` provides the full context layer for any human designer receiving the work.
+- **Hand to design (Claude Design)** — paste one of the four prompt blocks from `claude-design-prompts.md` into a Claude conversation with Output > Design selected. "Hand off to Claude Code", in the menu under a design's name, passes a design to a codebase. The `design-brief.md` provides the full context layer for any human designer receiving the work.
 - **Share the deck** — Gamma presentation ready for stakeholders.
 - **Keep validating** — loop back if confidence isn't high enough yet.
 
@@ -614,4 +615,4 @@ To uninstall: `./setup.sh --uninstall`
 - Database persistence
 - Custom frameworks beyond the embedded set (the question set + named expert frameworks are hardcoded)
 - Direct integration write-back to Notion/Linear/Jira (the spec.md is structured to drop in manually)
-- Design generation (handoff to claude.ai/design canvas)
+- Design generation (handoff to Claude Design)

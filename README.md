@@ -70,8 +70,8 @@ The full validation runs as a series of named phases. Each one writes its own fi
 | **6.5. Pre-Mortem & Kill Criteria** | 3 falsifiable bets, calendar kill dates, "we keep going if" list | Founders quit too late, not too early. Annie Duke's framework, applied. |
 | **6.7. Wave 3 — Scenario & Experiment** *(optional)* | 3 future scenarios with probability weights + real experiment artefacts (landing page copy, interview scripts, pricing-test page, technical spike spec) | Turns "things to validate" into paste-and-run assets. Anchored by Annie Duke, Lane Shackleton, Teresa Torres. |
 | 7. Final Review | Cross-model review #2 before outputs | Belt-and-braces |
-| 8. Outputs | **Five** artefacts: Gamma deck (stakeholders) + Validation Playbook (PM) + `spec.md` PRD (engineering) + `design-brief.md` (synthesis any designer can read on its own) + `claude-design-prompts.md` (paste-ready prompts for the claude.ai/design canvas — deck, wireframes, logos, social cards) | Different audiences, different artefacts. The design-brief and prompts were added in v3.5 after a 5-probe study of claude.ai/design — the canvas rewards specificity at the prompt boundary, so ProveIt populates each prompt with the PM's evidence before the PM ever sees it. |
-| 9. Next Steps | Three downstream tool paths with non-overlapping outputs: `/orchestrate` to build · claude.ai/design for visual artefacts (paste a prompt from `claude-design-prompts.md`, or hit "Handoff to Claude Code" from any canvas to round-trip) · hand `spec.md` to engineering directly. Plus Gamma deck for stakeholders and Wave 3 scenarios if they ran. | This is the bridge between "idea" and "shippable". |
+| 8. Outputs | **Five** artefacts: Gamma deck (stakeholders) + Validation Playbook (PM) + `spec.md` PRD (engineering) + `design-brief.md` (synthesis any designer can read on its own) + `claude-design-prompts.md` (paste-ready prompts for Claude Design — deck, wireframes, logos, social cards) | Different audiences, different artefacts. The design-brief and prompts were added in v3.5 after a 5-probe study of claude.ai/design — the canvas rewards specificity at the prompt boundary, so ProveIt populates each prompt with the PM's evidence before the PM ever sees it. |
+| 9. Next Steps | Three downstream tool paths with non-overlapping outputs: `/orchestrate` to build · Claude Design, inside Claude, for visual artefacts (select Output > Design and paste a prompt from `claude-design-prompts.md`; "Hand off to Claude Code" brings a design back) · hand `spec.md` to engineering directly. Plus Gamma deck for stakeholders and Wave 3 scenarios if they ran. | This is the bridge between "idea" and "shippable". |
 
 Additional commands:
 
@@ -130,7 +130,7 @@ ProveIt's discovery questions and swarm agents apply named frameworks from produ
 ProveIt connects to [ShipIt V4](https://github.com/cla1redonald/shipit-v4) for an idea-to-product flow:
 
 ```
-/proveit  →  claude.ai/design  →  /orchestrate
+/proveit  →  Claude Design     →  /orchestrate
  validate     design the UI       build it
 ```
 

@@ -235,7 +235,7 @@ The plugin (`/proveit` in [Claude Code](https://claude.ai/download)) and this we
 - **Adaptive Fast Check** — Fast Check picks 3 from a 7-category catalog (Desirability, Viability, Competition, Distribution, Defensibility, AI Commoditization, Regulatory) per idea profile, instead of a hardcoded D/V/C default.
 - **Framework anchoring** — discovery and findings prompts cite named expert anchors (Bob Moesta, Teresa Torres, Madhavan Ramanujam, Annie Duke, Sean Ellis, Marty Cagan, Shreyas Doshi, Dalton Caldwell).
 - **Live Bets / kill criteria** — findings phase produces 3 critical bets the PM is making, each with a falsification test and pass criteria. Annie Duke / Shreyas Doshi pre-mortem framing applied.
-- **Handoff guidance** — complete phase points at claude.ai/design canvas, downstream engineering, and the plugin for full-depth validation.
+- **Handoff guidance** — complete phase points at Claude Design, downstream engineering, and the plugin for full-depth validation.
 
 **Plugin-only (still gated on the strategic product decision in #20):**
 - Multi-agent Deep Dive swarm (10 parallel adversarial agents)
