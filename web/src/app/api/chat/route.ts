@@ -1,12 +1,11 @@
 import "server-only";
-import type Anthropic from "@anthropic-ai/sdk";
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { anthropic } from "@/lib/anthropic";
 import { buildChatSystemPrompt } from "@/lib/prompts";
 import { checkRateLimit, getClientIp, RATE_LIMITS } from "@/lib/rate-limit";
-import { ResponseCollector } from "@/lib/response-collector";
-import { checkSpend, costFromUsage, estimateCost, recordSpend } from "@/lib/spend-ledger";
+import { SITE_MODEL } from "@/lib/models";
+import { checkSpend, estimateCost, recordSpend } from "@/lib/spend-ledger";
+import { UnfinishedError, streamClaude, type StreamCost } from "@/lib/stream-claude";
 import { captureServerException } from "@/lib/posthog-server";
 
 export const runtime = "nodejs";
@@ -32,8 +31,7 @@ const MessageSchema = z.discriminatedUnion("role", [
 type ChatMessage = z.infer<typeof MessageSchema>;
 
 const MAX_HISTORY_MESSAGES = 48;
-const MAX_HISTORY_CHARS = 120_000; // roughly 30k tokens, so about $0.10 of input
-const MAX_CONTINUATIONS = 3;
+const MAX_HISTORY_CHARS = 120_000; // roughly 30k tokens, so about $0.06 of input
 
 /** The newest messages that fit, shaped so that Claude accepts them. */
 function prepareHistory(messages: ChatMessage[], phase: string): ChatMessage[] {
@@ -44,7 +42,7 @@ function prepareHistory(messages: ChatMessage[], phase: string): ChatMessage[] {
     if (kept.length > 0 && chars > MAX_HISTORY_CHARS) break;
     kept.unshift(m);
   }
-  // Sonnet 4.6 rejects a conversation that ends on an assistant message (400).
+  // Claude rejects a conversation that ends on an assistant message (400).
   // The app starts research straight after Claude's own "I'll research this now".
   if (kept[kept.length - 1].role === "assistant") {
     kept.push({
@@ -182,139 +180,28 @@ export async function POST(req: NextRequest) {
       abortController.abort();
     },
     async start(controller) {
-      let searchingActive = false;
-      let inToolUseBlock = false;
-      let inputJsonBuffer = "";
-
-      // What to record in the spend ledger. `unfinished` is true while a response
-      // is streaming: it is billed, but its usage only arrives at the end.
-      let spent = 0;
-      let unfinished = false;
+      const cost: StreamCost = { spent: 0, unfinished: false };
 
       try {
-        const conversation: Anthropic.MessageParam[] = [...history];
-
-        for (let turn = 0; turn <= MAX_CONTINUATIONS; turn++) {
-          const anthropicStream = await anthropic.messages.create(
-            {
-              model: "claude-sonnet-4-6",
-              max_tokens: phase === "research" ? 16_000 : 8096,
-              system: systemPrompt,
-              messages: conversation,
-              tools,
-              stream: true,
-            },
-            { signal: abortController.signal }
-          );
-
-          unfinished = true;
-          const collector = new ResponseCollector();
-
-          for await (const event of anthropicStream) {
-            collector.add(event);
-
-            // Detect web search tool call starting.
-            // Anthropic SDK >= 0.50 emits server-side tools (web_search, web_fetch,
-            // code_execution, etc.) as `server_tool_use` blocks; client-callable
-            // tools still arrive as `tool_use`. Accept either to stay forward
-            // compatible.
-            if (
-              event.type === "content_block_start" &&
-              "content_block" in event &&
-              (event.content_block?.type === "tool_use" ||
-                event.content_block?.type === "server_tool_use") &&
-              (event.content_block as { type: string; name?: string }).name === "web_search"
-            ) {
-              controller.enqueue(
-                encoder.encode('\ndata: {"type":"searching","active":true}\n')
-              );
-              searchingActive = true;
-              inToolUseBlock = true;
-              inputJsonBuffer = "";
-            }
-
-            // Accumulate tool input JSON to extract the search query
-            if (
-              inToolUseBlock &&
-              event.type === "content_block_delta" &&
-              "delta" in event &&
-              (event.delta as { type: string }).type === "input_json_delta"
-            ) {
-              inputJsonBuffer += (event.delta as { type: string; partial_json?: string }).partial_json ?? "";
-            }
-
-            // `content_block_stop` fires for every block (text AND tool_use).
-            // The `inToolUseBlock` guard ensures we only act when a web_search
-            // tool-use block has just finished, not on ordinary text block endings.
-            if (inToolUseBlock && event.type === "content_block_stop") {
-              inToolUseBlock = false;
-              try {
-                const parsed = JSON.parse(inputJsonBuffer) as { query?: string };
-                if (parsed.query) {
-                  controller.enqueue(
-                    encoder.encode(`\ndata: ${JSON.stringify({ type: "search_query", query: parsed.query })}\n`)
-                  );
-                }
-              } catch { /* ignore malformed */ }
-              inputJsonBuffer = "";
-            }
-
-            // Detect text block resuming — signal searching stopped
-            if (
-              event.type === "content_block_start" &&
-              "content_block" in event &&
-              event.content_block?.type === "text"
-            ) {
-              if (searchingActive) {
-                searchingActive = false;
-                controller.enqueue(
-                  encoder.encode('\ndata: {"type":"searching","active":false}\n')
-                );
-              }
-            }
-
-            // Stream text deltas
-            if (
-              event.type === "content_block_delta" &&
-              "delta" in event &&
-              event.delta.type === "text_delta"
-            ) {
-              controller.enqueue(encoder.encode(event.delta.text));
-            }
-          }
-
-          spent += costFromUsage(collector.usage);
-          unfinished = false;
-
-          // A long run of searches can pause partway. Sending the paused answer
-          // back lets Claude carry on from there.
-          if (collector.stopReason !== "pause_turn") break;
-          if (turn === MAX_CONTINUATIONS) throw new Error("Research still paused after continuing");
-          conversation.push({ role: "assistant", content: collector.content() });
-        }
-
-        // Belt-and-braces: ensure searching:false is emitted before done.
-        // If the model ended with a tool call and no trailing text block,
-        // the spinner would otherwise be stuck on the client.
-        if (searchingActive) {
-          controller.enqueue(
-            encoder.encode('\ndata: {"type":"searching","active":false}\n')
-          );
-          searchingActive = false;
-        }
+        await streamClaude({
+          params: {
+            model: SITE_MODEL,
+            // Thinking counts towards this limit too
+            max_tokens: phase === "research" ? 32_000 : 16_000,
+            output_config: { effort: "medium" },
+            system: systemPrompt,
+            messages: history,
+            tools,
+          },
+          signal: abortController.signal,
+          send: (chunk) => controller.enqueue(encoder.encode(chunk)),
+          cost,
+        });
 
         // Emit done event
         controller.enqueue(encoder.encode('\ndata: {"type":"done"}\n'));
       } catch (err) {
         if (visitorLeft) return; // nobody to tell; `finally` still records the cost
-
-        // Always clear the searching indicator on error, regardless of cause
-        if (searchingActive) {
-          controller.enqueue(
-            encoder.encode('\ndata: {"type":"searching","active":false}\n')
-          );
-          searchingActive = false;
-        }
 
         const anthropicErr = err as {
           status?: number;
@@ -323,8 +210,11 @@ export async function POST(req: NextRequest) {
           name?: string;
         };
 
-        // AbortError from our 90s timeout
-        if (anthropicErr.name === "AbortError" || abortController.signal.aborted) {
+        if (err instanceof UnfinishedError) {
+          controller.enqueue(
+            encoder.encode(`\ndata: ${JSON.stringify({ type: "error", message: err.message })}\n`)
+          );
+        } else if (anthropicErr.name === "AbortError" || abortController.signal.aborted) {
           controller.enqueue(
             encoder.encode(
               '\ndata: {"type":"error","message":"Response timed out. Your conversation is saved — try sending your message again."}\n'
@@ -378,8 +268,8 @@ export async function POST(req: NextRequest) {
       } finally {
         clearTimeout(timeoutId);
         // Before close, and for failed and stopped calls too: those are billed.
-        const cost = spent + (unfinished ? chatCost : 0);
-        if (cost > 0) await recordSpend(ip, cost);
+        const total = cost.spent + (cost.unfinished ? chatCost : 0);
+        if (total > 0) await recordSpend(ip, total);
         try {
           controller.close();
         } catch {

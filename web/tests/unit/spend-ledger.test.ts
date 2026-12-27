@@ -22,7 +22,7 @@ const ORIGINAL_IP_CEILING = process.env.PER_IP_DAILY_CEILING_USD;
 
 describe("estimateCost", () => {
   it("returns the fast-check cost for /api/fast", () => {
-    expect(estimateCost("fast")).toBe(0.10);
+    expect(estimateCost("fast")).toBe(0.15);
   });
 
   it("returns the chat-research cost for research phase", () => {

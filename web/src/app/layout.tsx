@@ -6,7 +6,7 @@ import PostHogProvider from "@/components/PostHogProvider";
 export const metadata: Metadata = {
   title: "ProveIt — Validate your product idea before you build",
   description:
-    "The PM validation tool that tells you when your idea is bad. Fast Check in 15 minutes, or Full Validation with evidence, named methodology, and kill signals.",
+    "The PM validation tool that tells you when your idea is bad. Fast Check in a couple of minutes, or Full Validation with evidence, named methodology, and kill signals.",
 };
 
 export default function RootLayout({
