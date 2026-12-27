@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 
-const TOKEN = /\*\*([^*]+)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s)\]]+)/g;
+const TOKEN = /\*\*([^*]+)\*\*|\[([^[\]]{1,300})\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)|(https?:\/\/[^\s)\]]+)/g;
 
 function link(href: string, label: string, key: number) {
   return (

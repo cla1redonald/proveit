@@ -5,7 +5,7 @@ import { SITE_MODEL } from "@/lib/models";
 import { buildFastCheckPrompt } from "@/lib/prompts";
 import { checkRateLimit, getClientIp, RATE_LIMITS } from "@/lib/rate-limit";
 import { checkSpend, estimateCost, recordSpend } from "@/lib/spend-ledger";
-import { RefusedError, streamClaude, type StreamCost } from "@/lib/stream-claude";
+import { UnfinishedError, streamClaude, type StreamCost } from "@/lib/stream-claude";
 import { captureServerException } from "@/lib/posthog-server";
 
 export const runtime = "nodejs";
@@ -135,11 +135,9 @@ export async function POST(req: NextRequest) {
           name?: string;
         };
 
-        if (err instanceof RefusedError) {
+        if (err instanceof UnfinishedError) {
           controller.enqueue(
-            encoder.encode(
-              '\ndata: {"type":"error","message":"Claude declined to check that idea. Try rewording it."}\n'
-            )
+            encoder.encode(`\ndata: ${JSON.stringify({ type: "error", message: err.message })}\n`)
           );
         } else if (anthropicErr.name === "AbortError" || abortController.signal.aborted) {
           controller.enqueue(

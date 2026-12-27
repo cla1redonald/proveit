@@ -6,8 +6,8 @@ import { costFromUsage } from "@/lib/spend-ledger";
 
 const MAX_CONTINUATIONS = 3;
 
-/** Thrown when Claude declines a request (HTTP 200 with stop_reason "refusal"). */
-export class RefusedError extends Error {}
+/** Claude replied but did not finish. The message is written for the visitor. */
+export class UnfinishedError extends Error {}
 
 /** Running cost of one visitor request, kept up to date while it streams. */
 export interface StreamCost {
@@ -75,7 +75,8 @@ export async function streamClaude({
       cost.spent += costFromUsage(collector.usage);
       cost.unfinished = false;
 
-      if (collector.stopReason === "refusal") throw new RefusedError("Claude declined the request");
+      if (collector.stopReason === "refusal") throw new UnfinishedError("Claude declined that request. Try rewording it.");
+      if (collector.stopReason === "max_tokens") throw new UnfinishedError("The answer was cut off because it got too long. Please try again.");
       if (collector.stopReason !== "pause_turn") return;
       messages.push({ role: "assistant", content: collector.content() });
     }

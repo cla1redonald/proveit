@@ -12,6 +12,7 @@ Verdict: **CONTRADICTED** (the pain is real)
 
 Evidence:
 - [IPSE, Pay Up](https://www.ipse.co.uk/pay-up): Half of freelancers report unpaid work.
+- FreeAgent:sends reminders
 
 ---
 
@@ -28,5 +29,6 @@ it("shows the verdict and only the evidence", async () => {
   await waitFor(() => expect(screen.getByText("Free tools already do this.")).toBeTruthy());
   expect(screen.getByText(/^contradicted$/i)).toBeTruthy();
   expect(screen.getByRole("link", { name: "IPSE, Pay Up" }).getAttribute("href")).toBe("https://www.ipse.co.uk/pay-up");
+  expect(screen.getByText("sends reminders")).toBeTruthy();
   expect(screen.queryByText("Run full validation on this idea")).toBeNull();
 });

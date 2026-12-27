@@ -40,7 +40,7 @@ Examples:
    - WEAK — some signal but meaningful gaps or counterevidence
    - CONTRADICTED — evidence argues against this assumption
 
-5. Under each verdict, list 2-4 evidence points. Each one must come from a page your searches returned, name it as a link, and state what it shows. Never cite a source from memory. If the searches found little, give fewer points, say so, and use WEAK.
+5. Under each verdict, list 2-4 evidence points. Each one must come from a page your searches returned, name it as a link, and state what it shows. Never cite a source from memory. If the searches found little, give fewer points, say so, and use WEAK, unless one solid source settles it either way.
 
 6. After the three verdicts, write a "Quick verdict" — one sentence identifying the single biggest risk or the strongest signal across all three assumptions.
 

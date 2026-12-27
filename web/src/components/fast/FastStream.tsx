@@ -88,7 +88,7 @@ function buildAssumptionResult(parsed: ParsedAssumption): AssumptionResult {
     verdict: parsed.verdict ?? "WEAK",
     evidence: parsed.evidenceLines.slice(0, 4).map((line) => {
       // "[Name](https://…): finding" or "Name: finding". The colon in an address doesn't count.
-      const m = line.match(/^((?:\*\*)?\[[^\]]+\]\([^)\s]+\)(?:\*\*)?|[^:]{1,80}?|https?:\/\/\S+?):\s+(.+)$/);
+      const m = line.match(/^((?:\*\*)?\[[^[\]]{1,300}\]\(\S+?\)(?:\*\*)?|[^:]{1,80}|https?:\/\/\S+?(?=:\s)):(?!\/\/)\s*(.+)$/);
       return m ? { source: m[1].trim(), finding: m[2].trim() } : { source: "", finding: line };
     }),
   };

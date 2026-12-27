@@ -38,6 +38,7 @@ describe("POST /api/fast, searching", () => {
   it("searches, and sends thinking back untouched when a run pauses", async () => {
     create.mockResolvedValueOnce(reply([
       { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "", signature: "" } },
+      { type: "content_block_delta", index: 0, delta: { type: "thinking_delta", thinking: "Look for rivals" } },
       { type: "content_block_delta", index: 0, delta: { type: "signature_delta", signature: "sig-1" } },
       { type: "content_block_stop", index: 0 },
       { type: "content_block_start", index: 1, content_block: { type: "server_tool_use", id: "s1", name: "web_search", input: {} } },
@@ -54,12 +55,19 @@ describe("POST /api/fast, searching", () => {
     expect(create.mock.calls[1][0].messages[1]).toEqual({
       role: "assistant",
       content: [
-        { type: "thinking", thinking: "", signature: "sig-1" },
+        { type: "thinking", thinking: "Look for rivals", signature: "sig-1" },
         { type: "server_tool_use", id: "s1", name: "web_search", input: { query: "invoice tools" } },
       ],
     });
     // Two calls of 10k in and 1k out at $2/$10 per million, plus one search
     expect((await checkSpend("127.0.0.1", 0)).ipSpendUsd).toBeCloseTo(0.07, 5);
+  });
+
+  it("says so when the answer is cut off", async () => {
+    create.mockResolvedValueOnce(reply(text(0, "Half an ans"), "max_tokens") as never);
+    const out = await run();
+    expect(out).toContain("cut off");
+    expect(out).not.toContain('"type":"done"');
   });
 
   it("says so when Claude declines", async () => {
