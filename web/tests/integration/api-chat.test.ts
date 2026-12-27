@@ -147,12 +147,11 @@ describe("POST /api/chat", () => {
     expect(tool.max_uses).toBe(12);
   });
 
-  it("truncates messages when more than 48 (sends exactly 50, gets 48 in Anthropic call)", async () => {
+  it("truncates messages when more than 48 (sends 51)", async () => {
     const mockStream = makeAsyncIterator([]);
     vi.mocked(anthropic.messages.create).mockResolvedValue(mockStream as never);
 
-    // Zod max is 50 messages; route truncates to 48
-    const manyMessages = Array.from({ length: 50 }, (_, i) => ({
+    const manyMessages = Array.from({ length: 51 }, (_, i) => ({
       role: i % 2 === 0 ? ("user" as const) : ("assistant" as const),
       content: `Message ${i}`,
     }));

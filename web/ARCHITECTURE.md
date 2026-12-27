@@ -96,7 +96,7 @@ Removed since the original spec: `IdeaInput`, `ModeSelector`, `FastLayout`, `Res
 | Invalid API key | 401 | Return 500 to client with message "Service configuration error. Contact support." (never expose key error) |
 | Rate limit | 429 | Return 429 to client with `{ error: "Rate limit reached. Please wait a moment and try again.", retryAfter: 60 }` |
 | Model overloaded | 529 | Return 503 to client with `{ error: "AI service is under high load. Please try again in a few seconds." }` |
-| Network timeout | N/A | Route Handler must set a 90-second timeout. If exceeded, close the stream with a recoverable error event: `data: {"type":"error","message":"Response timed out. Your conversation is saved — try sending your message again."}\n\n` |
+| Network timeout | N/A | Route Handler must set a timeout: 280 seconds for research, 90 for everything else. If exceeded, close the stream with a recoverable error event: `data: {"type":"error","message":"Response timed out. Your conversation is saved — try sending your message again."}\n\n` |
 | Context window exceeded | 400 with `context_window_exceeded` | Return 400 to client with `{ error: "Conversation too long. Please start a new session." }` |
 
 **Accuracy profile:** Anthropic web search results are directional research, not exhaustive. The system prompts must include a disclaimer in output that signals are not a substitute for talking to real users. The AI will occasionally hallucinate competitor names or funding data — this is expected and mitigated by instructing the model to cite URLs rather than make unattributed claims.
@@ -115,7 +115,7 @@ Single shot. Sends one Anthropic request with a full Fast Check system prompt an
 
 Conversational. Accepts the full message history plus current session metadata. Adds the Full Validation system prompt as the first message. Streams back the response as plain text. During the research phase, enables the native web search tool — which may produce `pause_turn` events (see Section 7).
 
-**Context management:** The Full Validation route accepts up to 50 messages of history. Messages beyond that limit are truncated from the beginning (oldest first), preserving the system prompt and the last 48 user/assistant turns. This prevents context window errors on long sessions.
+**Context management:** The Full Validation route accepts up to 200 messages of history and sends Claude the newest that fit within 48 messages and 120,000 characters, plus the system prompt. The history always starts and ends on a user message: Sonnet 4.6 rejects one that ends on an assistant message, so the route adds a short user message when needed (research starts straight after Claude's own reply).
 
 **Prompt engineering principles:**
 - System prompts are written as role definitions, not instruction lists
@@ -366,14 +366,14 @@ const FastCheckSchema = z.object({
 
 **Zod schema:**
 ```typescript
-const MessageSchema = z.object({
-  role: z.enum(["user", "assistant"]),
-  content: z.string().min(1).max(10000),
-});
+const MessageSchema = z.discriminatedUnion("role", [
+  z.object({ role: z.literal("user"), content: z.string().min(1).max(10_000) }),
+  z.object({ role: z.literal("assistant"), content: z.string().min(1).max(60_000) }),
+]);
 
 const ChatRequestSchema = z.object({
   sessionId: z.string().min(1).max(100),
-  messages: z.array(MessageSchema).min(1).max(50),
+  messages: z.array(MessageSchema).min(1).max(200),
   phase: z.enum(["brain_dump", "discovery", "research", "findings", "complete"]),
   scores: z.object({
     desirability: z.number().min(1).max(10).nullable(),
@@ -748,7 +748,7 @@ with a pulsing animation. This makes the 2–10 second silence feel intentional 
 
 The `SearchingIndicator` replaces — it does not stack with — the normal streaming cursor. Once `searching: false` is received and text starts flowing again, the indicator disappears and text rendering resumes.
 
-**The pause_turn gap must not look broken.** If `isSearching` is true for longer than 15 seconds with no `active: false` event, show a secondary message: "Still searching... this can take up to 30 seconds." If it exceeds 60 seconds, treat it as a timeout and show an error.
+**The pause_turn gap must not look broken.** If `isSearching` is true for longer than 15 seconds with no `active: false` event, show a secondary message: "Still searching... this can take up to 30 seconds." The server gives up at 280 seconds and the client at 290.
 
 ---
 
@@ -781,7 +781,7 @@ All Route Handler inputs are validated with Zod before any downstream processing
 
 Additional validation rules:
 - `idea` field: strip leading/trailing whitespace before validation
-- `messages[].content`: strip leading/trailing whitespace, enforce max 10,000 chars per message to prevent prompt injection via very long messages
+- `messages[].content`: strip leading/trailing whitespace, enforce max 10,000 chars per user message (60,000 for Claude's own replies, which come back as history) to prevent prompt injection via very long messages
 - `sessionId`: alphanumeric + hyphens only (`/^[a-zA-Z0-9-]+$/`), max 100 chars
 
 ### Prompt Injection Mitigation
@@ -794,7 +794,7 @@ IP-based rate limiting is implemented in `src/lib/rate-limit.ts` with two backen
 
 **Upstash Redis (distributed, REQUIRED for production):** When `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set, uses `@upstash/ratelimit` with a sliding window algorithm. Survives cold starts and works across multiple Vercel instances.
 
-**In-memory fallback (LOCAL DEV ONLY):** When Upstash env vars are absent, falls back to an in-process sliding window. Resets on cold start AND is per-instance — on Vercel's serverless runtime, parallel invocations land on different instances each with a fresh limiter, so in-memory rate limiting effectively fails open under any concurrent load. **Do not run public production traffic without Upstash configured** — a single client can exhaust the Anthropic credit budget by issuing parallel requests.
+**In-memory fallback (local dev, and when Upstash fails):** When Upstash env vars are absent or a call to Upstash fails, falls back to an in-process sliding window. Resets on cold start AND is per-instance — on Vercel's serverless runtime, parallel invocations land on different instances each with a fresh limiter, so in-memory rate limiting effectively fails open under any concurrent load. **Do not run public production traffic without Upstash configured** — a single client can exhaust the Anthropic credit budget by issuing parallel requests.
 
 **Trusted client IP detection (`getClientIp`):** Uses `x-real-ip` (Vercel-set, untrusted-input-resistant) first; falls back to the LAST entry of `x-forwarded-for` (the platform-appended IP) — never the first entry, which is supplied by the client and trivially spoofable.
 

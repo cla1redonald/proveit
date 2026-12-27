@@ -8,7 +8,8 @@ import "server-only";
  *    multiple Vercel instances. Required for public production deployments.
  *    Set up at: https://console.upstash.com/
  *
- * 2. In-memory sliding window — used when Upstash env vars are absent.
+ * 2. In-memory sliding window — used when Upstash env vars are absent, or when
+ *    a call to Upstash fails.
  *    Resets on cold start; fine for personal / single-instance use.
  *
  * Limits:
@@ -121,15 +122,26 @@ export async function checkRateLimit(
   if (limiter) {
     // Upstash path — limit/windowMs are baked into the limiter at construction
     // time (see buildUpstashLimiter). The parameters above are not forwarded here.
-    const result = await limiter.limit(ip);
-    return {
-      allowed: result.success,
-      remaining: result.remaining,
-      resetAt: result.reset, // Upstash returns reset as Unix ms
-    };
+    try {
+      const result = await limiter.limit(ip);
+      // On a timeout the library answers success=true without counting. Count
+      // locally instead, so a slow Upstash does not switch the limit off.
+      if (result.reason !== "timeout") {
+        return {
+          allowed: result.success,
+          remaining: result.remaining,
+          resetAt: result.reset, // Upstash returns reset as Unix ms
+        };
+      }
+      console.error("[rate-limit] Upstash timed out, counting in memory");
+    } catch (err) {
+      // A broken Upstash must not take the whole site down, and must not switch
+      // the limit off either. The in-memory count is per instance.
+      console.error("[rate-limit] Upstash failed, counting in memory:", err);
+    }
   }
 
-  // In-memory fallback — limit/windowMs are respected here
+  // In-memory fallback (no Upstash, or Upstash failed): limit/windowMs apply here
   return checkInMemory(ip, endpoint, limit, windowMs);
 }
 

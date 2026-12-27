@@ -23,7 +23,9 @@ export default function ChatInput({
   const isResearch = phase === "research";
 
   const placeholder = isResearch
-    ? "Research in progress..."
+    ? isStreaming
+      ? "Research in progress..."
+      : "Run the research above to carry on"
     : "Type your answer...";
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -71,6 +73,7 @@ export default function ChatInput({
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={handleKeyDown}
           disabled={inputDisabled}
+          maxLength={10000}
           placeholder={placeholder}
           rows={1}
           className="w-full rounded-[var(--radius-md)] border font-sans resize-none overflow-hidden"

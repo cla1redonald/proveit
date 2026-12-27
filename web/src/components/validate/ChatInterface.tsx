@@ -259,6 +259,14 @@ function IdeaInputForm({
   );
 }
 
+function assistantMessage(content: string): Message {
+  return { id: nanoid(), role: "assistant", content, timestamp: Date.now() };
+}
+
+function isPastResearch(phase: DiscoveryPhase): boolean {
+  return phase === "findings" || phase === "complete";
+}
+
 // ─── Main ChatInterface ────────────────────────────────────────────────────────
 
 export default function ChatInterface() {
@@ -279,6 +287,7 @@ export default function ChatInterface() {
     feasibility: null,
   });
   const killSignalsRef = useRef<KillSignal[]>([]);
+  const messageCountRef = useRef(0);
 
   // Resume from localStorage
   const handleResume = useCallback(() => {
@@ -307,6 +316,115 @@ export default function ChatInterface() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Handles every event a stream can send, for chat turns and research alike.
+  // The refs hold the latest values, because state is stale inside a stream.
+  const handleEvent = useCallback((event: StreamEvent) => {
+    if (event.type === "search_query") {
+      setCurrentQuery(event.query);
+    } else if (event.type === "searching") {
+      setIsSearching(event.active);
+      if (!event.active) {
+        // search finished — move current query to completed log
+        setCurrentQuery((q) => {
+          if (q) setSearchLog((prev) => [...prev, q]);
+          return null;
+        });
+      }
+    } else if (event.type === "phase_change") {
+      phaseRef.current = event.phase;
+      setActiveSession((prev) =>
+        prev ? { ...prev, phase: event.phase, updatedAt: Date.now() } : prev
+      );
+      captureEvent("validation_phase_changed", { phase: event.phase });
+      if (event.phase === "complete") {
+        captureEvent("validation_completed");
+      } else if (event.phase === "findings") {
+        captureEvent("validation_research_complete");
+      }
+    } else if (event.type === "scores") {
+      scoresRef.current = event.scores;
+      setActiveSession((prev) =>
+        prev ? { ...prev, scores: event.scores, updatedAt: Date.now() } : prev
+      );
+    } else if (event.type === "kill_signal") {
+      const signal = { ...event.signal, detectedAt: messageCountRef.current };
+      killSignalsRef.current = [...killSignalsRef.current, signal];
+      setActiveSession((prev) =>
+        prev
+          ? { ...prev, killSignals: killSignalsRef.current, updatedAt: Date.now() }
+          : prev
+      );
+    } else if (event.type === "error") {
+      setChatError(event.message);
+    } else if (event.type === "done") {
+      setIsSearching(false);
+    }
+  }, []);
+
+  // Runs research for a session in the research phase: straight after discovery,
+  // or again from the button when a run failed or was stopped.
+  const runResearch = useCallback(
+    async (session: ValidationSession) => {
+      phaseRef.current = "research";
+      scoresRef.current = session.scores;
+      killSignalsRef.current = session.killSignals;
+      messageCountRef.current = session.messages.length;
+      setCurrentMessage("");
+      setChatError(null);
+      setIsSearching(false);
+      setSearchLog([]);
+      setCurrentQuery(null);
+
+      let researchText = "";
+      let finished = false; // the server sends "done" only when research completed
+      await startStream(
+        "/api/chat",
+        {
+          sessionId: session.id,
+          messages: session.messages.map((m) => ({ role: m.role, content: m.content })),
+          phase: "research" as DiscoveryPhase,
+          scores: session.scores,
+        },
+        (chunk) => {
+          researchText += chunk;
+          setCurrentMessage(researchText);
+        },
+        (event) => {
+          if (event.type === "done") finished = true;
+          handleEvent(event);
+        }
+      );
+
+      if (finished && researchText.trim().length > 0) {
+        // Research is over even if Claude forgot to announce the next phase
+        if (phaseRef.current === "research") phaseRef.current = "findings";
+        const researched: ValidationSession = {
+          ...session,
+          messages: [...session.messages, assistantMessage(researchText)],
+          phase: phaseRef.current,
+          scores: scoresRef.current,
+          killSignals: killSignalsRef.current,
+          researchComplete: isPastResearch(phaseRef.current),
+          updatedAt: Date.now(),
+        };
+        setActiveSession(researched);
+        updateSession(researched);
+      } else {
+        // Drop the partial run, so a retry starts from the same point
+        phaseRef.current = "research";
+        scoresRef.current = session.scores;
+        killSignalsRef.current = session.killSignals;
+        setActiveSession(session);
+      }
+
+      setCurrentMessage("");
+      setIsSearching(false);
+      setSearchLog([]);
+      setCurrentQuery(null);
+    },
+    [startStream, updateSession, handleEvent]
+  );
+
   const sendMessage = useCallback(
     async (text: string, sessionOverride?: ValidationSession) => {
       const currentSession = sessionOverride ?? activeSession;
@@ -332,6 +450,7 @@ export default function ChatInterface() {
         updatedAt: Date.now(),
       };
       setActiveSession(sessionWithUser);
+      messageCountRef.current = updatedMessages.length;
 
       // Reset streaming state
       setCurrentMessage("");
@@ -352,90 +471,25 @@ export default function ChatInterface() {
       };
 
       let accumulatedText = "";
-      let newPhase = phaseRef.current;
-      let newScores = { ...scoresRef.current };
-      let newKillSignals = [...killSignalsRef.current];
-
-      const handleText = (chunk: string) => {
-        accumulatedText += chunk;
-        setCurrentMessage(accumulatedText);
-      };
-
-      const handleEvent = (event: StreamEvent) => {
-        if (event.type === "search_query") {
-          setCurrentQuery(event.query);
-        } else if (event.type === "searching") {
-          setIsSearching(event.active);
-          if (!event.active) {
-            // search finished — move current query to completed log
-            setCurrentQuery((q) => {
-              if (q) setSearchLog((prev) => [...prev, q]);
-              return null;
-            });
-          }
-        } else if (event.type === "phase_change") {
-          newPhase = event.phase;
-          phaseRef.current = event.phase;
-          setActiveSession((prev) =>
-            prev ? { ...prev, phase: event.phase, updatedAt: Date.now() } : prev
-          );
-          captureEvent("validation_phase_changed", { phase: event.phase });
-          if (event.phase === "complete") {
-            captureEvent("validation_completed");
-          } else if (event.phase === "findings") {
-            captureEvent("validation_research_complete");
-          }
-        } else if (event.type === "scores") {
-          newScores = event.scores;
-          scoresRef.current = event.scores;
-          setActiveSession((prev) =>
-            prev
-              ? { ...prev, scores: event.scores, updatedAt: Date.now() }
-              : prev
-          );
-        } else if (event.type === "kill_signal") {
-          newKillSignals = [
-            ...newKillSignals,
-            {
-              ...event.signal,
-              detectedAt: updatedMessages.length,
-            },
-          ];
-          killSignalsRef.current = newKillSignals;
-          setActiveSession((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  killSignals: newKillSignals,
-                  updatedAt: Date.now(),
-                }
-              : prev
-          );
-        } else if (event.type === "error") {
-          setChatError(event.message);
-        } else if (event.type === "done") {
-          setIsSearching(false);
-        }
-      };
-
-      await startStream("/api/chat", payload, handleText, handleEvent);
+      await startStream(
+        "/api/chat",
+        payload,
+        (chunk) => {
+          accumulatedText += chunk;
+          setCurrentMessage(accumulatedText);
+        },
+        handleEvent
+      );
 
       // Stream complete — commit assistant message to session
       if (accumulatedText.trim().length > 0) {
-        const assistantMsg: Message = {
-          id: nanoid(),
-          role: "assistant",
-          content: accumulatedText,
-          timestamp: Date.now(),
-        };
-
         const finalSession: ValidationSession = {
           ...sessionWithUser,
-          messages: [...updatedMessages, assistantMsg],
-          phase: newPhase,
-          scores: newScores,
-          killSignals: newKillSignals,
-          researchComplete: newPhase === "findings" || newPhase === "complete",
+          messages: [...updatedMessages, assistantMessage(accumulatedText)],
+          phase: phaseRef.current,
+          scores: scoresRef.current,
+          killSignals: killSignalsRef.current,
+          researchComplete: isPastResearch(phaseRef.current),
           updatedAt: Date.now(),
         };
 
@@ -443,54 +497,9 @@ export default function ChatInterface() {
         updateSession(finalSession);
 
         // Auto-trigger: when discovery transitions to research, immediately kick off the research stream
-        if (newPhase === "research") {
-          setCurrentMessage("");
-          setIsSearching(false);
-          setSearchLog([]);
-          setCurrentQuery(null);
-
-          const researchPayload = {
-            sessionId: finalSession.id,
-            messages: finalSession.messages.map((m) => ({
-              role: m.role,
-              content: m.content,
-            })),
-            phase: "research" as DiscoveryPhase,
-            scores: newScores,
-          };
-
-          let researchText = "";
-          await startStream(
-            "/api/chat",
-            researchPayload,
-            (chunk) => {
-              researchText += chunk;
-              setCurrentMessage(researchText);
-            },
-            handleEvent
-          );
-
-          if (researchText.trim().length > 0) {
-            const researchMsg: Message = {
-              id: nanoid(),
-              role: "assistant",
-              content: researchText,
-              timestamp: Date.now(),
-            };
-            // Use refs for post-stream values — handleEvent mutates them during the stream
-            const finalPhase = phaseRef.current;
-            const researchSession: ValidationSession = {
-              ...finalSession,
-              messages: [...finalSession.messages, researchMsg],
-              phase: finalPhase,
-              scores: scoresRef.current,
-              killSignals: killSignalsRef.current,
-              researchComplete: finalPhase === "findings" || finalPhase === "complete",
-              updatedAt: Date.now(),
-            };
-            setActiveSession(researchSession);
-            updateSession(researchSession);
-          }
+        if (finalSession.phase === "research") {
+          await runResearch(finalSession);
+          return;
         }
       }
 
@@ -499,7 +508,7 @@ export default function ChatInterface() {
       setSearchLog([]);
       setCurrentQuery(null);
     },
-    [activeSession, startStream, updateSession]
+    [activeSession, startStream, updateSession, handleEvent, runResearch]
   );
 
   const handleUserSend = useCallback(
@@ -514,8 +523,9 @@ export default function ChatInterface() {
   const handleStop = useCallback(() => {
     stopStream();
     setIsSearching(false);
-    // Commit partial message if any
-    if (currentMessage.trim().length > 0 && activeSession) {
+    // Commit partial message if any. Half-finished research is dropped instead:
+    // runResearch goes back to where it started, ready to run again.
+    if (currentMessage.trim().length > 0 && activeSession && activeSession.phase !== "research") {
       const partialMsg: Message = {
         id: nanoid(),
         role: "assistant",
@@ -625,6 +635,24 @@ export default function ChatInterface() {
                   ideaExcerpt={activeSession.ideaSummary}
                 />
               )}
+            </div>
+          )}
+
+          {/* Research failed, was stopped, or the page was reloaded partway */}
+          {activeSession.phase === "research" && !isStreaming && (
+            <div className="mt-[var(--space-4)]">
+              <p
+                className="font-sans text-sm mb-[var(--space-3)]"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                Research hasn&apos;t finished. Your answers are saved.
+              </p>
+              <button
+                onClick={() => runResearch(activeSession)}
+                className="accent-btn inline-flex items-center justify-center px-[var(--space-6)] py-[var(--space-3)] rounded-[var(--radius-md)] font-sans text-sm font-semibold uppercase tracking-[0.08em]"
+              >
+                RUN RESEARCH
+              </button>
             </div>
           )}
 
