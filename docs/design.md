@@ -1,11 +1,12 @@
 # ProveIt — Design Document
 
-**Version:** 3.12.0
+**Version:** 3.13.0
 **Date:** 2026-12-27
 **Author:** Claire Donald
 
 ## Changelog
 
+- **3.13.0 (2026-12-27):** The Deep Dive prompts now have one home, `workflows/swarm.js`. The agent file held a second copy, and the two had drifted: nine of the ten prompts were shorter in the script. The script now has the full wording, plus what to do when the idea extends an existing product, and the fallback reads the prompts from it. The AI commoditization scoring rules moved to Step 5, where scores change, so they apply whichever way the Deep Dive ran. Added a one-line install. Removed six website planning documents from February, plus images, components and packages nothing used.
 - **3.12.0 (2026-12-27):** Removed the AI news monitor, the frontier snapshot and the `frontier-scan` workflow. Only the AI commoditization check used them. That check now searches the labs' release notes and pricing pages live and must link and date each claim. Zones and thresholds are unchanged, but a zone's kill signal now needs a live source.
 - **3.11.1 (2026-12-27):** Found by running a full session. `/proveit` and Fast Mode now read their instructions from the plugin's own folder; before, a session could pick up an older copy elsewhere on the computer. The deep dive script moved to `workflows/swarm.js`, where Claude Code can run it by name (`proveit:swarm`). It could not be started from `scripts/`, so the session wrote its own shorter version. The setup instructions no longer tell people to install the public Lenny's Podcast server, which has been shut down.
 - **3.11.0 (2026-12-27):** ProveIt makes its own slide deck (`deck.html`, published as a private Claude artifact where the session can) and no longer uses Gamma. Intake asks existing products where they stand on product-market fit, and "the one next job" uses the answer as guidance, never as a score. Lenny's Podcast is optional in practice: sessions carry on when it is down. The second-opinion reviewer defaults to GPT-6.3 Astra. References to the retired ShipIt V4 and `/orchestrate` are gone. The plugin, package and this document now share one version number.
@@ -523,16 +524,17 @@ proveit/
 ├── agents/
 │   └── proveit.md           # Main ProveIt agent (Opus)
 ├── commands/
-│   ├── proveit.md           # /proveit skill — entry point
-│   ├── proveit-fast.md      # /proveit-fast — quick assumption check (adaptive 7-category catalog)
-│   ├── proveit-dashboard.md # /proveit:dashboard — portfolio comparison
-│   └── proveit-retro.md     # /proveit:retro — calibration retrospective
+│   ├── proveit.md           # /proveit:proveit — entry point
+│   ├── proveit-fast.md      # /proveit:proveit-fast — quick assumption check (adaptive 7-category catalog)
+│   ├── proveit-dashboard.md # /proveit:proveit-dashboard — portfolio comparison
+│   └── proveit-retro.md     # /proveit:proveit-retro — calibration retrospective
 ├── docs/
 │   ├── design.md            # This file
-│   ├── plans/               # Dated plans for major changes
 │   └── specs/               # Dated implementation specs
 ├── .claude/
 │   └── settings.json        # Permissions config (Bash disabled by default)
+├── workflows/
+│   └── swarm.js             # Deep Dive swarm and the only copy of its prompts
 ├── scripts/
 │   └── openai-review.mjs     # Cross-model review via an independent OpenAI model (GPT-6.3 Astra by default)
 ├── package.json               # Dependencies (openai)

@@ -153,13 +153,21 @@ Each step is optional. To build, open the target repo in Claude Code and ask it 
 
 ## Installation
 
+In Claude Code (2.1.275 or later):
+
+```
+/plugin install proveit --marketplace cla1redonald/proveit
+```
+
+Or from a clone, which is the way to go if you want to change ProveIt:
+
 ```bash
 git clone https://github.com/cla1redonald/proveit.git ~/proveit
 cd ~/proveit
 ./setup.sh
 ```
 
-To uninstall:
+To uninstall a clone:
 
 ```bash
 cd ~/proveit
@@ -220,7 +228,7 @@ mkdir ~/my-idea && cd ~/my-idea
 Then in Claude Code:
 
 ```
-/proveit I want to build a habit tracker for remote teams
+/proveit:proveit I want to build a habit tracker for remote teams
 ```
 
 ProveIt will get the idea out conversationally, run structured discovery, research competitors and market evidence, score confidence, and flag any kill signals honestly. After research, it offers a Deep Dive on the sharpest open question — defaulting to the full 10-agent swarm (with opt-out). After the swarm, it runs a pre-mortem with falsifiable kill criteria and offers Wave 3 scenario planning with real experiment artefacts.
@@ -308,16 +316,15 @@ proveit/
 ├── agents/
 │   └── proveit.md              # The main agent definition (Opus model)
 ├── commands/                   # Slash command entry points
-│   ├── proveit.md              # /proveit — full validation
-│   ├── proveit-fast.md         # /proveit-fast — 10-15 min preflight
-│   ├── proveit-dashboard.md    # /proveit:dashboard — portfolio comparison
-│   └── proveit-retro.md        # /proveit:retro — calibration retrospective
+│   ├── proveit.md              # /proveit:proveit — full validation
+│   ├── proveit-fast.md         # /proveit:proveit-fast — 10-15 min preflight
+│   ├── proveit-dashboard.md    # /proveit:proveit-dashboard — portfolio comparison
+│   └── proveit-retro.md        # /proveit:proveit-retro — calibration retrospective
 ├── docs/
 │   ├── design.md               # Long-form design doc (v3.1)
-│   ├── plans/                  # Dated plans for major changes
 │   └── specs/                  # Dated implementation specs
 ├── workflows/
-│   └── swarm.js                    # Dynamic workflow: the Deep Dive swarm, run by name as proveit:swarm
+│   └── swarm.js                    # Dynamic workflow: the Deep Dive swarm, run by name as proveit:swarm. Holds the only copy of its prompts
 ├── scripts/
 │   ├── openai-review.mjs           # Cross-model review (second-opinion model)
 │   ├── swarm.workflow.test.mjs     # Free local test for the swarm (stubbed agents, no model calls)

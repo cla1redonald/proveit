@@ -135,10 +135,10 @@ print_quickstart() {
   echo "Start a new Claude Code session, then:"
   echo ""
   info "  Start validating an idea:"
-  echo "  /proveit I want to build a habit tracker for remote teams"
+  echo "  /proveit:proveit I want to build a habit tracker for remote teams"
   echo ""
   info "  Or resume a previous session:"
-  echo "  /proveit"
+  echo "  /proveit:proveit"
   echo "  (reads discovery.md from the current directory)"
   echo ""
   info "  What you'll get:"
@@ -150,7 +150,7 @@ print_quickstart() {
   echo "  - Slide deck (deck.html, and a Claude artifact where available)"
   echo ""
   info "  Tip: Create a directory for each idea:"
-  echo "  mkdir ~/my-idea && cd ~/my-idea && /proveit"
+  echo "  mkdir ~/my-idea && cd ~/my-idea, then start Claude Code there"
   echo ""
 }
 
