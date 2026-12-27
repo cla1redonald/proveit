@@ -34,7 +34,7 @@ The session persists in localStorage so you can close the tab and resume later f
 
 ## Tech stack
 
-- **Next.js 15** (App Router) on **React 19**, TypeScript end-to-end
+- **Next.js 16** (App Router) on **React 19**, TypeScript end-to-end
 - **Anthropic SDK** server-side only — `server-only` import guard prevents accidental bundling to the client
 - **Roami Design System** — vendored Deep Tay palette and Playfair Display / system-ui / Fira Code typography
 - **Tailwind CSS v4** + shadcn/ui primitives
