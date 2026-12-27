@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
 
   const parsed = WozIntentSchema.safeParse(body);
   if (!parsed.success) {
-    const message = parsed.error.errors[0]?.message ?? "Invalid input";
+    const message = parsed.error.issues[0]?.message ?? "Invalid input";
     return new Response(JSON.stringify({ error: message }), {
       status: 400,
       headers: { "Content-Type": "application/json" },

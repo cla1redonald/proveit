@@ -8,7 +8,7 @@
 
 ## 1. System Overview
 
-ProveIt Web is a public Next.js 15 App Router application. It exposes the ProveIt validation workflow — currently a Claude Code plugin — as a web UI accessible without any tooling setup. There is no authentication, no database, and no user accounts. All state lives in the browser's localStorage. Anthropic API calls are made exclusively from server-side Route Handlers.
+ProveIt Web is a public Next.js 16 App Router application. It exposes the ProveIt validation workflow — currently a Claude Code plugin — as a web UI accessible without any tooling setup. There is no authentication, no database, and no user accounts. All state lives in the browser's localStorage. Anthropic API calls are made exclusively from server-side Route Handlers.
 
 **Two modes, one product:**
 
