@@ -56,10 +56,11 @@ proveit/
 │   ├── proveit-fast.md    # Quick assumption check
 │   ├── proveit-dashboard.md # Portfolio comparison view
 │   └── proveit-retro.md   # Calibration retrospective
+├── workflows/
+│   └── swarm.js                    # Dynamic workflow: the Deep Dive swarm, run by name as proveit:swarm
 ├── scripts/
 │   ├── openai-review.mjs           # Cross-model review (second-opinion model)
 │   ├── frontier-scan.workflow.mjs  # Dynamic workflow: refreshes the frontier snapshot (run on Max)
-│   ├── swarm.workflow.mjs          # Dynamic workflow: the Deep Dive swarm (fan-out → verify → synthesize)
 │   ├── swarm.workflow.test.mjs     # Free local test for the swarm (stubbed agents, no model calls)
 │   ├── frontier-monitor.mjs        # Shows, updates, tests or pauses the live frontier monitor
 │   ├── frontier-monitor.test.mjs   # Offline tests for the monitor and its PR helper

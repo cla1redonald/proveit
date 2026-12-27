@@ -626,7 +626,7 @@ The opt-out preview is the user's one chance to trim before tokens are spent. Af
 
 ### Step 4: Run the swarm
 
-**Primary path — the swarm dynamic workflow.** Run `scripts/swarm.workflow.mjs` via the **Workflow tool**, passing args:
+**Primary path — the swarm dynamic workflow.** Run it with the **Workflow tool** by name: `proveit:swarm`, never your own version of the script. Pass these args:
 - `question` — the swarm question from Step 1
 - `composition` — the confirmed angle keys from Step 3, e.g. `["market-bull","market-bear","customer-impact","technical","devils-advocate","defensibility"]` (add `gtm`/`pricing`/`ai-commoditization`/`regulatory` when included)
 - `discovery` — the full text of `discovery.md`
@@ -639,7 +639,7 @@ The workflow fans out one agent per angle, has an **independent skeptic verify e
 
 > **Anything nobody checked is marked, and never counts as verified.** The workflow also returns `notVerified` (angles with no usable skeptic check) and `didNotReturn` (angles that produced no argument). If either list has entries, name those angles to the PM when you present the synthesis, and don't raise a score on the strength of an unverified angle. The fallback below has no skeptic, so there every angle is NOT VERIFIED.
 
-**Fallback — no Workflow tool in this session.** If the Workflow tool isn't available, fall back to the original parallel Task-tool spawn described below. The workflow's `ANGLES` prompts are mirrored verbatim from the agent prompts in this file — keep the two in sync.
+**Fallback — no Workflow tool in this session.** If the Workflow tool isn't available, or it doesn't know `proveit:swarm`, fall back to the original parallel Task-tool spawn described below. The workflow's `ANGLES` prompts are mirrored verbatim from the agent prompts in this file — keep the two in sync.
 
 ---
 

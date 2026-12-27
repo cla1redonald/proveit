@@ -1,6 +1,6 @@
 name: Docs sync check
 
-# Flags any PR where agent code (scripts/ agents/ commands/) changed without a
+# Flags any PR where agent code (scripts/ workflows/ agents/ commands/) changed without a
 # corresponding docs update (README/CLAUDE/AGENTS/docs). Overridable: add [no-docs]
 # to a commit message when a change genuinely needs none. Pure bash — no LLM, no
 # secrets, no token cost. Runs in a few seconds.

@@ -1,11 +1,12 @@
 # ProveIt — Design Document
 
-**Version:** 3.11.0
+**Version:** 3.11.1
 **Date:** 2026-12-27
 **Author:** Claire Donald
 
 ## Changelog
 
+- **3.11.1 (2026-12-27):** Found by running a full session. `/proveit` and Fast Mode now read their instructions from the plugin's own folder; before, a session could pick up an older copy elsewhere on the computer. The deep dive script moved to `workflows/swarm.js`, where Claude Code can run it by name (`proveit:swarm`). It could not be started from `scripts/`, so the session wrote its own shorter version. The setup instructions no longer tell people to install the public Lenny's Podcast server, which has been shut down.
 - **3.11.0 (2026-12-27):** ProveIt makes its own slide deck (`deck.html`, published as a private Claude artifact where the session can) and no longer uses Gamma. Intake asks existing products where they stand on product-market fit, and "the one next job" uses the answer as guidance, never as a score. Lenny's Podcast is optional in practice: sessions carry on when it is down. The second-opinion reviewer defaults to GPT-6.3 Astra. References to the retired ShipIt V4 and `/orchestrate` are gone. The plugin, package and this document now share one version number.
 - **3.9.2 (2026-12-27):** Claude Design instructions updated. The separate claude.ai/design site closed on 2026-12-14 and designs now start inside Claude (Output > Design, or `/design` in Claude Code). Removed the old project types and the claim that `/design-sync` works in both directions.
 - **3.9.1 (2026-12-26):** The frontier monitor now corrects the snapshot's main sections and keeps one open PR, instead of adding a change-log note in a new PR each run. Runs have a $5 cap. `scripts/frontier-monitor.mjs` updates the live agent and schedule in place and replaces `deploy-frontier-agent.ts`, `frontier-ma-deploy.mjs` and `frontier-ma-test.mjs`, which could create a second agent or schedule.
@@ -222,7 +223,7 @@ After every findings review, ProveIt offers to go deeper. It reads the actual fi
 
 **Opt-out swarm composition (v3.1)** — up to 10 angles. ProveIt states the proposed full set with per-agent reasoning before it runs; the PM can remove any. Default is thorough — trimming is opt-out, not opt-in.
 
-**Run as a dynamic workflow (v3.7)** — the confirmed composition runs through `scripts/swarm.workflow.mjs`: each angle argues (structured), an **independent skeptic verifies that angle's evidence** and sets a `verified_confidence` (so no angle grades its own homework), and synthesis weights by *verified* — not self-rated — confidence. Code enforces completeness (every confirmed angle runs) and determinism. A prose Task-tool spawn is kept as a fallback for sessions without the Workflow tool. The implementation lives in `scripts/swarm.workflow.mjs`.
+**Run as a dynamic workflow (v3.7)** — the confirmed composition runs through `workflows/swarm.js`: each angle argues (structured), an **independent skeptic verifies that angle's evidence** and sets a `verified_confidence` (so no angle grades its own homework), and synthesis weights by *verified* — not self-rated — confidence. Code enforces completeness (every confirmed angle runs) and determinism. A prose Task-tool spawn is kept as a fallback for sessions without the Workflow tool. The implementation lives in `workflows/swarm.js`.
 
 **Anything nobody checked is marked, and never counts as verified.** An angle counts as verified only if its skeptic returned a score and checked at least one of its claims. Otherwise its file reads NOT VERIFIED, with the self-rating labelled as a self-rating. Claims the skeptic skipped read "not checked", and so do claims whose check does not match on both number and text, or that got two different answers. An angle that returns no argument is named as missing. The synthesis prompt gets both lists, code prints them at the top of the synthesis file, and the workflow returns them as `notVerified` and `didNotReturn`. The prose fallback has no skeptic, so every angle there is NOT VERIFIED. `node --test scripts/swarm.workflow.test.mjs` covers this with stubbed agents, at no cost.
 
@@ -556,7 +557,7 @@ proveit/
 | `mcp__lenny-transcripts__list_episodes` | List all available episodes / guests (added v3.0) |
 | `openai` (npm) | Cross-model review — independent bias/gap check via an OpenAI model (GPT-6.3 Astra by default) |
 
-Firecrawl, Lenny, and OpenAI are all optional — ProveIt degrades gracefully without them. Install Lenny via `claude mcp add -t http -s user lenny-transcripts https://lenny-mcp.onrender.com/mcp`. Source: [akshayvkt/lenny-mcp](https://github.com/akshayvkt/lenny-mcp).
+Firecrawl, Lenny, and OpenAI are all optional — ProveIt degrades gracefully without them. The public server (`lenny-mcp.onrender.com`) has been shut down by its owner (checked 2026-12-27; reported in October). To use it, run your own copy and connect it as `lenny-transcripts`. Source: [akshayvkt/lenny-mcp](https://github.com/akshayvkt/lenny-mcp).
 
 ---
 
