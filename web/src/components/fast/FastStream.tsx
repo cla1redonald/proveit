@@ -52,7 +52,8 @@ function parseAssumptions(text: string): ParsedAssumption[] {
 
     // Parse evidence lines
     const evidenceLines: string[] = [];
-    const evidenceSection = block.split(/Evidence:/i)[1] ?? "";
+    // The last card is followed by the quick verdict and next steps, which are not evidence
+    const evidenceSection = (block.split(/Evidence:/i)[1] ?? "").split(/\*\*(?:Quick verdict|What next)/i)[0];
     const bulletMatches = evidenceSection.match(/^[-*]\s+.+/gm);
     if (bulletMatches) {
       evidenceLines.push(...bulletMatches.map((l) => l.replace(/^[-*]\s+/, "").trim()));
