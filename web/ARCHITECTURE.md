@@ -15,7 +15,7 @@ ProveIt Web is a public Next.js 16 App Router application. It exposes the ProveI
 - **Fast Check** — Single-shot: user pastes an idea, receives three streamed assumption verdict cards. No conversation. Searches the web first, so it takes a minute or two.
 - **Full Validation** — Conversational: chat interface drives a multi-phase discovery loop, delegates to Anthropic's native web search for research, returns scored results with a downloadable markdown summary.
 
-**What this is not:** No auth, no database, no persistence across devices, no slide deck in the free version, no multi-user sessions.
+**What this is not:** No auth, no database, no persistence across devices, no slide deck, no payments, no multi-user sessions.
 
 ---
 
@@ -900,8 +900,8 @@ No other secrets. No database credentials. No third-party API keys.
 ### Decision 6: Markdown download, no slide deck
 
 **Chosen:** Client-side markdown generation and file download.
-**Rejected:** Making a deck in the free version.
-**Rationale:** The download gives the same content with no extra infrastructure. The plugin makes its own slide deck, and the paid bundle includes a web deck made from a fixed template (`src/lib/deck/`).
+**Rejected:** Making a deck on the website.
+**Rationale:** The download gives the same content with no extra infrastructure. The plugin makes its own slide deck. A paid bundle with a web deck was built and removed: see [potential upgrades](../docs/potential-upgrades.md).
 
 ### Decision 7: `server-only` package for Anthropic client
 
