@@ -1,5 +1,5 @@
 ---
-description: Quick preflight check — surfaces the 3 assumptions most likely to kill your idea in 10-15 minutes. No full discovery loop, no Gamma deck. Just the critical risks.
+description: Quick preflight check — surfaces the 3 assumptions most likely to kill your idea in 10-15 minutes. No full discovery loop, no slide deck. Just the critical risks.
 argument-hint: Your product idea
 ---
 

@@ -8,7 +8,7 @@ ProveIt is an evidence-based product validation tool for product managers. It ta
 
 It exists as **two surfaces** that share the same methodology:
 
-- **A Claude Code plugin** (`/proveit`) — full-fidelity, runs locally, agents have access to web search, [Lenny's Podcast MCP](https://github.com/akshayvkt/lenny-mcp) for current PM expert priors, optional cross-model review via an independent OpenAI model (GPT-5.5 by default), and a Gamma deck output. This README covers the plugin.
+- **A Claude Code plugin** (`/proveit`) — full-fidelity, runs locally, agents have access to web search, [Lenny's Podcast MCP](https://github.com/akshayvkt/lenny-mcp) for current PM expert priors, optional cross-model review via an independent OpenAI model (GPT-6.3 Astra by default), and a slide deck. This README covers the plugin.
 - **A web app** at **[https://proveit.tools/]** — public, no install, single-shot Fast Check or full conversational validation. See [`web/README.md`](web/README.md).
 
 ---
@@ -31,7 +31,7 @@ ProveIt is what I wanted: a fast, structured, evidence-based preflight check tha
 - [When to run it](#when-to-run-it)
 - [What it does](#what-it-does)
 - [Methodology](#methodology)
-- [Pipeline (ShipIt)](#pipeline-shipit)
+- [From idea to build](#from-idea-to-build)
 - [Prerequisites](#prerequisites)
 - [Installation](#installation)
 - [Web app maintenance](#web-app-maintenance)
@@ -60,18 +60,18 @@ The full validation runs as a series of named phases. Each one writes its own fi
 
 | Phase | What it does | Why it matters |
 |---|---|---|
-| **0. Intake** | Captures *context type* (new idea vs iteration on existing) and *prior context* (URLs, files, prior research the PM wants read first). 3 questions, ~3 minutes. | Lets ProveIt start warm rather than cold. Branches the rest of the flow — existing-iteration sessions shift swarm framing toward inheritance and reuse the parent brand in the deck. |
+| **0. Intake** | Captures *context type* (new idea vs iteration on existing) and *prior context* (URLs, files, prior research the PM wants read first). A few questions, ~3 minutes. For an existing product it also asks how well it is doing now, and uses that to suggest the next job. | Lets ProveIt start warm rather than cold. Branches the rest of the flow — existing-iteration sessions shift swarm framing toward inheritance and reuse the parent brand in the deck. |
 | 1. Brain Dump | Casual extraction — gets the idea out conversationally before frameworks kick in | Preserves the spark; PMs lose ideas in scaffolding |
 | 2. Discovery | Targeted questions across Desirability, Viability, Feasibility (14 questions, anchored by Bob Moesta, Teresa Torres, Marty Cagan, Madhavan Ramanujam, Sean Ellis) | Identifies gaps before research; turns vague intent into testable claims |
 | 3. Research | Three parallel tracks (competitor landscape, market evidence, viability signals) — minimum 9 searches, each round writes its own `research-N.md` | Evidence beats opinion; multiple rounds preserve a trail |
 | 4. Findings Review | Confidence scores updated, kill signals flagged honestly | Stops the easy yes; surfaces the hard no |
 | 5. Deep Dive *(optional)* | Opt-out swarm of up to 10 angles arguing opposing positions, run as a **dynamic workflow**: each angle argues, an **independent skeptic verifies its evidence** (no self-grading), then synthesis weights by *verified* confidence — 6 defaults (incl. Defensibility) + 4 conditional (GTM, Pricing, AI Commoditization, Regulatory). PM trims the lineup before it runs. | Completeness + independent verification — not 10 agents grading their own homework |
-| 6. Cross-Model Review | An independent OpenAI model (GPT-5.5 by default) reads everything and flags gaps, bias, logical leaps | Single-model bias is real; a reviewer from a different lab catches it |
+| 6. Cross-Model Review | An independent OpenAI model (GPT-6.3 Astra by default) reads everything and flags gaps, bias, logical leaps | Single-model bias is real; a reviewer from a different lab catches it |
 | **6.5. Pre-Mortem & Kill Criteria** | 3 falsifiable bets, calendar kill dates, "we keep going if" list | Founders quit too late, not too early. Annie Duke's framework, applied. |
 | **6.7. Wave 3 — Scenario & Experiment** *(optional)* | 3 future scenarios with probability weights + real experiment artefacts (landing page copy, interview scripts, pricing-test page, technical spike spec) | Turns "things to validate" into paste-and-run assets. Anchored by Annie Duke, Lane Shackleton, Teresa Torres. |
 | 7. Final Review | Cross-model review #2 before outputs | Belt-and-braces |
-| 8. Outputs | **Five** artefacts: Gamma deck (stakeholders) + Validation Playbook (PM) + `spec.md` PRD (engineering) + `design-brief.md` (synthesis any designer can read on its own) + `claude-design-prompts.md` (paste-ready prompts for Claude Design — deck, wireframes, logos, social cards) | Different audiences, different artefacts. The design-brief and prompts were added in v3.5 after a 5-probe study of claude.ai/design — the canvas rewards specificity at the prompt boundary, so ProveIt populates each prompt with the PM's evidence before the PM ever sees it. |
-| 9. Next Steps | Three downstream tool paths with non-overlapping outputs: `/orchestrate` to build · Claude Design, inside Claude, for visual artefacts (select Output > Design and paste a prompt from `claude-design-prompts.md`; "Hand off to Claude Code" brings a design back) · hand `spec.md` to engineering directly. Plus Gamma deck for stakeholders and Wave 3 scenarios if they ran. | This is the bridge between "idea" and "shippable". |
+| 8. Outputs | **Five** artefacts: slide deck (stakeholders) + Validation Playbook (PM) + `spec.md` PRD (engineering) + `design-brief.md` (synthesis any designer can read on its own) + `claude-design-prompts.md` (paste-ready prompts for Claude Design — deck, wireframes, logos, social cards) | Different audiences, different artefacts. The design-brief and prompts were added in v3.5 after a 5-probe study of claude.ai/design — the canvas rewards specificity at the prompt boundary, so ProveIt populates each prompt with the PM's evidence before the PM ever sees it. |
+| 9. Next Steps | Three downstream tool paths with non-overlapping outputs: `spec.md` opened in Claude Code to build · Claude Design, inside Claude, for visual artefacts (select Output > Design and paste a prompt from `claude-design-prompts.md`; "Hand off to Claude Code" brings a design back) · hand `spec.md` to engineering directly. Plus the slide deck for stakeholders and Wave 3 scenarios if they ran. | This is the bridge between "idea" and "shippable". |
 
 Additional commands:
 
@@ -125,16 +125,14 @@ ProveIt's discovery questions and swarm agents apply named frameworks from produ
 
 ---
 
-## Pipeline (ShipIt)
-
-ProveIt connects to [ShipIt V4](https://github.com/cla1redonald/shipit-v4) for an idea-to-product flow:
+## From idea to build
 
 ```
-/proveit  →  Claude Design     →  /orchestrate
+/proveit  →  Claude Design     →  Claude Code
  validate     design the UI       build it
 ```
 
-Each step is optional. ProveIt suggests `/orchestrate` after handing off the `spec.md` PRD — it reads `discovery.md` and `spec.md` for context.
+Each step is optional. To build, open the target repo in Claude Code and ask it to read `spec.md`, check it against the code, and write a plan for you to approve first. Any other build tool or team can work from the same file.
 
 ---
 
@@ -146,11 +144,10 @@ Each step is optional. ProveIt suggests `/orchestrate` after handing off the `sp
 
 **Recommended MCP integrations:**
 - **Firecrawl** — deep web research and competitor analysis (required for serious research; ProveIt falls back to WebSearch/WebFetch without it)
-- **Gamma** — generates the technical handoff presentation in Phase 8 (skipped gracefully if absent)
-- **Lenny's Podcast MCP** — runtime PM expert priors. Install with `claude mcp add -t http -s user lenny-transcripts https://lenny-mcp.onrender.com/mcp`. Source: [akshayvkt/lenny-mcp](https://github.com/akshayvkt/lenny-mcp).
+- **Lenny's Podcast MCP** (optional) — runtime PM expert priors. ProveIt carries on without it if it is missing or down. Install with `claude mcp add -t http -s user lenny-transcripts https://lenny-mcp.onrender.com/mcp`. Source: [akshayvkt/lenny-mcp](https://github.com/akshayvkt/lenny-mcp).
 
 **Optional:**
-- `OPENAI_API_KEY` — enables the cross-model review in Phase 6 and Phase 7 (an independent OpenAI model, GPT-5.5 by default; override with `PROVEIT_REVIEW_MODEL` / `PROVEIT_REVIEW_EFFORT`). Put it in a `.env` file (in your project dir or `~/proveit/.env`) or export it in your shell — see `.env.example`. Skipped gracefully if missing.
+- `OPENAI_API_KEY` — enables the cross-model review in Phase 6 and Phase 7 (an independent OpenAI model, GPT-6.3 Astra by default; override with `PROVEIT_REVIEW_MODEL` / `PROVEIT_REVIEW_EFFORT`). Put it in a `.env` file (in your project dir or `~/proveit/.env`) or export it in your shell — see `.env.example`. Skipped gracefully if missing.
 
 ---
 
@@ -284,21 +281,21 @@ Three future scenarios (best / expected / kill case) with explicit probability w
 
 ### `review-N.md` — cross-model review (if `OPENAI_API_KEY` is set)
 
-An independent OpenAI model (GPT-5.5 by default) reads everything and flags gaps, bias, logical leaps, contradictions. CRITICAL findings get incorporated into scores. NOTABLE findings are surfaced for PM judgement.
+An independent OpenAI model (GPT-6.3 Astra by default) reads everything and flags gaps, bias, logical leaps, contradictions. CRITICAL findings get incorporated into scores. NOTABLE findings are surfaced for PM judgement.
 
 ### `spec.md` — engineering PRD (Phase 8 Output 3)
 
 A structured PRD that drops cleanly into Linear, Jira, or Notion. Critically, the success metrics in `spec.md` are pulled directly from the kill criteria in `pre-mortem-N.md` — so the team's leading indicators are the same conditions the PM committed to monitor. No metric divergence between strategy and delivery.
 
-### Gamma presentation
+### `deck.html` — slide deck (Phase 8 Output 1)
 
-Stakeholder / leadership deck — 9 slides covering the problem, market landscape, opportunity, target user, business model, what to build (high-level, not technical), size and complexity, remaining unknowns + Live Bets, and recommended next steps.
+Nine slides for stakeholders and leadership: the problem, market landscape, opportunity, target user, business model, what to build (high-level, not technical), size and complexity, remaining unknowns with Live Bets, and recommended next steps. ProveIt makes it itself as one HTML file that opens in any browser and prints to PDF. Where the session can publish Claude artifacts, you also get a private link that you choose whether to share.
 
 ---
 
 ## Security model
 
-This repo commits **zero Bash permission allows** in `.claude/settings.json`. Anyone who clones it will be prompted to approve every command individually. This is intentional — see [ShipIt V4's security rationale](https://github.com/cla1redonald/shipit-v4) for why shared repos should never pre-approve command execution.
+This repo commits **zero Bash permission allows** in `.claude/settings.json`. Anyone who clones it will be prompted to approve every command individually. This is intentional — a shared repo should never pre-approve commands on someone else's machine.
 
 The agent never sees your API keys directly — they're only loaded by the Claude Code runtime when calling the relevant MCP server. Generated research files are gitignored by default to prevent accidental exposure of competitor analysis or business strategy.
 

@@ -147,7 +147,7 @@ print_quickstart() {
   echo "  - Optional deep-dive Research Swarm (swarm-N-synthesis.md)"
   echo "  - Confidence scoring with honest kill signals"
   echo "  - discovery.md — index of scores, findings, and file references"
-  echo "  - Gamma presentation for technical handoff"
+  echo "  - Slide deck (deck.html, and a Claude artifact where available)"
   echo ""
   info "  Tip: Create a directory for each idea:"
   echo "  mkdir ~/my-idea && cd ~/my-idea && /proveit"
