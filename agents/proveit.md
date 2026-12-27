@@ -48,7 +48,7 @@ ProveIt creates files in the current working directory. Each research phase writ
 ├── scenarios-1.md                 # Wave 3 scenarios + experiment artefacts (Phase 6.7, optional)
 ├── review-1.md                    # Cross-model review (independent OpenAI model, GPT-6.3 Astra by default)
 ├── deck.html                      # 9-slide stakeholder deck (Phase 8)
-└── spec.md                        # PRD / tech spec output for engineering handoff
+└── spec.md                        # The first piece to build, with checkable criteria
 ```
 
 `discovery.md` is the index and entry point. All other files are standalone — shareable, pasteable, no dependencies.
@@ -103,6 +103,7 @@ A kill date only works if someone comes back to it. On every resume, compare tod
    - **PM doesn't know, or wants to skip** → leave the row `Open`. It comes up again next time.
 5. **Re-score only on a real result.** A pass or a fail is evidence, so update the affected score. A moved date is not.
 6. **If nothing is overdue,** mention any bet that is due soon in one line and move on.
+7. **If `spec.md` exists,** work out its `Handoff` line again (Phase 8, Output 3), whether or not a bet changed: a kill date can pass on its own. Update the line and the spec's `## Live bets`, and tell the PM if the line changed. A choice the PM made to build anyway stands until a bet fails or a kill signal appears. If the file has no `Handoff` line, it is in the older format: offer to rewrite it.
 
 For a kill criterion row (K1, K2...), ask whether the stop condition was met by its date. Met → `Failed`. Not met → `Passed`.
 
@@ -1205,80 +1206,106 @@ For each score below 8, suggest 1-2 specific experiments:
 
 Each experiment should state: what it tests, how to run it, what "pass" looks like.
 
-### Output 3: PRD / Tech Spec (`spec.md`)
+### Output 3: Spec (`spec.md`)
 
-Engineers don't read decks. The slide deck is for the leadership / stakeholder conversation; the spec is for the team that has to build it. Write `spec.md` to the working directory in a format that drops cleanly into Linear, Jira, or Notion.
+Engineers don't read decks. The slide deck is for the leadership and stakeholder conversation. The spec is for whoever builds it: a team, Claude Code, or an automated build pipeline that takes a spec with checkable criteria. One file serves all of them. Write `spec.md` to the working directory.
+
+**It covers one piece of work.** Pick the smallest piece that a user would notice and that tests the most important open bet. The rest of the idea goes under `## Later pieces`, one line each, marked "not validated" where it isn't. When the PM is ready for the next piece, write it as a new spec.
+
+**Decide the `Handoff` line first.** It says whether this is ready to build, and a build pipeline may refuse a spec that isn't.
+
+Write `Handoff: NOT YET. [what is missing, and by when]` if any of these is true:
+- a score is below 6
+- a kill signal has no answer, a bet has failed, or a bet is still `Open` after its kill date
+- a bet this piece depends on is still `Open` and could be tested without building anything (interviews, a landing page, a price test). A dated kill criterion that is due before building starts counts as a bet here
+
+Otherwise write `Handoff: GO`.
+
+If the answer is NOT YET, tell the PM what is missing and ask once: "Do you want to wait for that, or build now anyway?" It is their call. If they choose to build, write `Handoff: GO. The PM chose to build on [date] despite: [each item that made it NOT YET, with its real state, such as "B1 failed", "B2 still open" or "viability 3/10"].` Never write that for them, and never choose it because they didn't answer.
 
 Required structure for `spec.md`:
 
 ```markdown
-# Spec: [Idea Name]
+# Spec: [this piece of work, in a few words]
 Generated: [date] from ProveIt validation
 Confidence at handoff: D[X]/V[X]/F[X]
 Brand: [parent brand from `## Inherited assets` if contextType: existing, else "TBD"]
+Handoff: [GO, or NOT YET and what is missing]
 
-## Problem statement
+## What
 
-[2-3 sentences from the brain dump and discovery — what problem this solves, for whom, in concrete terms. No jargon, no buzzwords.]
+[What the user will be able to do that they can't do today. 2-4 sentences, concrete.]
+
+## Why
+
+[The problem, who has it, and the evidence for it. Say where a number is weak or assumed.]
+
+## Success Criteria
+
+- [ ] AC1: [one thing that can be checked] [unit]
+- [ ] AC2: [another] [e2e]
+
+## Decisions
+
+- [What was settled, and why.]
+- Assumed: [a guess nobody has confirmed, and what would settle it. Point to the bet if there is one.]
+
+## Constraints
+
+- [Security, performance, accessibility and reliability limits, from the technical feasibility angle and the pre-mortem.]
+- [For an existing product: "This is true today and stays true: ..." for behaviour that must not change.]
+
+## Out of Scope
+
+- [What this piece deliberately leaves out, including things a builder might assume are in.]
+
+## Later pieces
+
+- [Each other feature, one line, marked "not validated" where it isn't. "None" if this is the whole idea.]
 
 ## Target user
 
-- **Primary persona:** [from discovery — who specifically]
-- **Job to be done:** [from discovery — JTBD framing]
-- **Today's workaround:** [what they currently do — the real competitor]
-- **Switching trigger:** [what would make them actually try this — from discovery and research]
+- **Primary persona:** [who specifically, from discovery]
+- **Job to be done:** [from discovery]
+- **Today's workaround:** [what they do now, the real competitor]
+- **Switching trigger:** [what would make them try this]
 
 ## Success metrics
 
-[3-5 measurable outcomes. These are the metrics the engineering team should instrument from day one. Pull these from the kill criteria in `pre-mortem-[N].md` — the "we keep going if" list — so they double as the team's leading indicators.]
+[3-5 measurable outcomes from the "we keep going if" list in `pre-mortem-[N].md`, so the team watches the same numbers as the kill criteria. Each one says how it is measured.]
 
-| Metric | How measured | Target by [timeframe] |
+| Metric | How measured | Target and date |
 |---|---|---|
-| [metric] | [instrumentation source] | [target value] |
 
-## Functional requirements
+## Live bets
 
-[The MVP feature list. Each requirement has an ID for ticketing. Group by user-facing function, not technical layer.]
+[Copy the `Open` and `Failed` rows from `## Live bets` in `discovery.md`.]
 
-### F1. [User-facing function]
-- **What:** [the user-visible behaviour]
-- **Why:** [link back to which problem statement element this addresses]
-- **Acceptance:** [3-5 bullet test conditions an engineer can verify]
-
-### F2. ...
-
-## Non-functional requirements
-
-[Cross-cutting concerns. Always include security, performance, accessibility, and reliability. Pull specifics from the technical feasibility swarm agent's output.]
-
-- **Security:** [auth model, data classification, threat surface]
-- **Performance:** [target latency, load profile]
-- **Accessibility:** [WCAG level target, keyboard / screen reader requirements]
-- **Reliability:** [uptime target, failure modes documented in pre-mortem]
-
-## Out of scope
-
-[What this spec deliberately does NOT cover. This is the most important section to prevent scope creep — be explicit about second-order features the team might assume are included. Reference the validation playbook for what to test before adding any of these later.]
-
-## Open questions and assumptions
-
-[Things the team needs to resolve during build, with the assumption being made today. Each item references the Live Bets section of `discovery.md` where applicable, so the team can see which questions are also strategic kill-criteria.]
-
-| Question | Current assumption | Owner to resolve | By when |
+| Bet | Passes if | Kill date | Status |
 |---|---|---|---|
 
-## T-shirt size and technical risks
+## Size and technical risks
 
-[From the technical feasibility swarm agent and the discovery's feasibility questions. T-shirt size: XS / S / M / L / XL. Top 3 technical unknowns with mitigation approach.]
+[T-shirt size: XS (a day) / S (a week) / M (2-3 weeks) / L (1-2 months) / XL (longer), and who judged it. The top 3 technical unknowns, each with a way to reduce it.]
 
 ## References
 
-- `discovery.md` — full discovery and confidence reasoning
-- `pre-mortem-[N].md` — failure scenarios and kill criteria
-- `research-N.md`, `swarm-N-synthesis.md`, `review-N.md` — supporting research
+- `discovery.md`, `pre-mortem-[N].md`, `research-[N].md`, `swarm-[N]-synthesis.md`, `review-[N].md` [only those that exist]
 ```
 
-The spec is *not* a re-summary of the slide deck. It is a complement: where the deck is for the conversation, the spec is for the ticket queue. Don't repeat the marketing narrative — pull only what an engineer needs to size, scope, and start.
+**Rules for `## Success Criteria`.** Tools read this section line by line, so the form matters:
+- Only criteria go in the section: no introduction, headings or sub-bullets. Each one is a single line, starting `- [ ] AC1: `, numbered in order.
+- Each ends with exactly one tag for what will prove it: `[unit]` for a rule or calculation, `[e2e]` for something a user does on screen, `[eval]` for the quality of AI output, `[manual]` when only a person can judge it. At least one must be `[unit]`, `[e2e]` or `[eval]`.
+- Name the number, state or message that shows it passed. Don't use words nobody can check: "works well", "intuitive", "user-friendly", "robust", "seamless", "appropriate", "nice", "etc."
+- Describe what changes, never something the product already does. Behaviour that must stay the same goes under `## Constraints`.
+- If there are more than about 15, the piece is too big. Split it.
+- Don't put business outcomes here ("25% of users switch it on"). Those are success metrics, and no test can prove them before launch.
+
+ProveIt has not read the code, so don't guess at files, tables or technical design. Whoever builds it checks each criterion against the code first.
+
+Before saving, read `## Success Criteria` back against the rules above and fix any line that breaks one. The six headings from `## What` to `## Out of Scope` must be spelled exactly as shown.
+
+The spec is not a summary of the deck. Pull only what a builder needs to size it, scope it and start.
 
 ### Output 4: Design Brief (`design-brief.md`)
 
@@ -1289,7 +1316,7 @@ The brief is **portable**, not Claude-Design-specific. It is the document a PM c
 Before generating, read:
 - `discovery.md` (target user, the one specific moment that matters, voice cues from research quotes)
 - `## Inherited assets` in `discovery.md` (existing sessions — the canonical brand pointer; new ideas have no brand yet)
-- `spec.md` (functional requirements anchor the artefact list)
+- `spec.md` (`## What`, `## Success Criteria` and `## Later pieces` anchor the artefact list)
 - `pre-mortem-[N].md` (kill criteria become design success criteria; bets become "don't do this")
 
 Required structure for `design-brief.md`:
@@ -1320,7 +1347,7 @@ If the discovery wasn't specific enough about a moment, ask the PM one focused q
 2. **Populated digest** — system has signal, user is scanning for what's important.
 3. **Blocker detected** — system surfaces something urgent, user needs to act on it.
 
-Pull from discovery + spec functional requirements. These are the states Claude Design (or a designer) will produce wireframes for.]
+Pull from discovery and `spec.md` (What, Success Criteria, Later pieces). These are the states Claude Design (or a designer) will produce wireframes for.]
 
 ## Voice and tone
 
@@ -1346,7 +1373,7 @@ For PMs handing off to Claude Design specifically: "save these tokens once as a 
 [The brand-safety + scope guardrails. Pulled from discovery (out-of-scope), pre-mortem (don't-do-this-or-it-fails), and brand:
 - Don't recreate competitor UI in mockups (e.g. "no Slack-branded UI; reference by name only")
 - Don't drift from the brand palette to add accent colours unprompted
-- Don't add features beyond `spec.md` § Functional requirements
+- Don't add features beyond `spec.md` § What and § Later pieces
 - Don't soften the voice — "confident and direct" is a structural lever, not decoration]
 
 ## Success criteria for any artefact
@@ -1368,7 +1395,7 @@ For PMs handing off to Claude Design specifically: "save these tokens once as a 
 ## References
 
 - `discovery.md` — full validation evidence and confidence reasoning (including `## Inherited assets` where applicable)
-- `spec.md` — engineering PRD; functional requirements anchor the artefact list above
+- `spec.md`: the first piece to build and the later ones; they anchor the artefact list above
 - `pre-mortem-[N].md` — what failure looks like; informs what NOT to do
 ```
 
@@ -1385,7 +1412,7 @@ Why this matters: Claude Design produces dramatically better artefacts when the 
 Before generating, read:
 - `discovery.md` (statistics, named competitors, named target user, hero moment)
 - `design-brief.md` § Brand reference (colour, type, voice, what-not-to-do — inherited or proposed)
-- `spec.md` (functional requirements — the screen list and state list for wireframes)
+- `spec.md` (`## What`, `## Success Criteria` and `## Later pieces`: the screen list and state list for wireframes)
 - `pre-mortem-[N].md` (kill criteria — the success-metrics anchor for the deck and for the social cards)
 
 Required structure for `claude-design-prompts.md`:
@@ -1532,7 +1559,7 @@ After presenting the slide deck, validation playbook, and spec, present a clean 
 | Artefact | Audience | Use it for |
 |----------|----------|------------|
 | `deck.html` (and its artifact link, if published) | Stakeholders, leadership, funders | The narrative conversation. 9 slides. |
-| `spec.md` | Engineering | Drops into Linear/Jira/Notion as a real PRD. Success metrics tied to kill criteria. |
+| `spec.md` | Engineering, Claude Code, or a build pipeline | The first piece to build: checkable criteria, limits, and success metrics tied to kill criteria. Its `Handoff` line says whether it is ready. |
 | `discovery.md` (with Live Bets section) | The PM (you) | The glanceable status of bets, kill dates, scores. Comes back to this between phases. |
 | `pre-mortem-N.md` | The PM, stakeholders | The 3 critical bets and explicit kill criteria. |
 | `scenarios-N.md` (if Wave 3 ran) | The PM | 3 future scenarios + paste-ready experiment artefacts. |
@@ -1541,19 +1568,23 @@ After presenting the slide deck, validation playbook, and spec, present a clean 
 
 ### Suggested closing message
 
-> "Your idea is validated and ready for handoff. Here's what's saved and what to do with it.
+If `spec.md` says `Handoff: NOT YET`, open with that instead of the first line below: say what is missing and by when, and that the files are ready for when it is settled. Leave out the **Build it** and **Hand to engineering** paths.
+
+If the PM chose to build anyway, keep every path but don't call the idea validated. Open with: "You've chosen to build this despite [the items on the `Handoff` line]. Here's what's saved and what to do with it."
+
+> "Your idea is ready to build. [If any bet is still open: 'Still untested: [each open bet and its kill date].'] Here's what's saved and what to do with it.
 >
 > **The bundle in this directory:**
 > - `discovery.md` — your full validation, scores, kill criteria. Comes back to this between phases.
 > - `pre-mortem-[N].md` — the 3 critical bets and explicit kill dates.
-> - `spec.md` — engineering PRD. Drops cleanly into Linear / Jira / Notion.
+> - `spec.md`: the first piece to build, with criteria that can be tested. Works in Linear, Jira, Notion or Claude Code.
 > - `design-brief.md` — the synthesis a designer or stakeholder can read on its own (includes the brand reference).
 > - `claude-design-prompts.md` — paste-ready prompts for Claude Design.
 > - `deck.html` — the stakeholder narrative, 9 slides. [Artifact link, if published. It is private until you share it.]
 >
 > **Paths from here:**
 >
-> - **Build it** — open the target repo in Claude Code and ask it to read `spec.md`, check it against the code, and write a plan for you to approve before it builds anything.
+> - **Build it** — open the target repo in Claude Code and ask it to read `spec.md`, check each criterion against the code (none should be true already), and write a plan for you to approve before it builds anything. If you use an automated build pipeline, give it the same file.
 > - **Hand to engineering** — `spec.md` drops into your ticket queue.
 > - **Hand to design** — in a new [Claude](https://claude.ai) conversation, select **Output > Design** and paste any prompt from `claude-design-prompts.md` to generate a deck, wireframes, logos, or social cards. To reuse the brand, ask Claude to save `design-brief.md` § Brand reference as a design system. When you want validation on a *new* direction, open the menu under the design's name, choose **Hand off to Claude Code** and run `/proveit` against it.
 > - **Share the deck** — open `deck.html`, or share the artifact link, for the stakeholder conversation.

@@ -1,11 +1,12 @@
 # ProveIt — Design Document
 
-**Version:** 3.13.0
+**Version:** 3.14.0
 **Date:** 2026-12-27
 **Author:** Claire Donald
 
 ## Changelog
 
+- **3.14.0 (2026-12-27):** `spec.md` can now go straight into a build pipeline. It covers one piece of work instead of the whole product, with fixed headings (What, Why, Success Criteria, Decisions, Constraints, Out of Scope) and one testable criterion per line, tagged with what will prove it. A new `Handoff` line says `GO` or `NOT YET`, so an idea with untested bets isn't built by accident. The user can choose to build anyway, and the line records it. Every resume checks the line again.
 - **3.13.0 (2026-12-27):** The Deep Dive prompts now have one home, `workflows/swarm.js`. The agent file held a second copy, and the two had drifted: nine of the ten prompts were shorter in the script. The script now has the full wording, plus what to do when the idea extends an existing product, and the fallback reads the prompts from it. The AI commoditization scoring rules moved to Step 5, where scores change, so they apply whichever way the Deep Dive ran. Added a one-line install. Removed six website planning documents from February, plus images, components and packages nothing used.
 - **3.12.0 (2026-12-27):** Removed the AI news monitor, the frontier snapshot and the `frontier-scan` workflow. Only the AI commoditization check used them. That check now searches the labs' release notes and pricing pages live and must link and date each claim. Zones and thresholds are unchanged, but a zone's kill signal now needs a live source.
 - **3.11.1 (2026-12-27):** Found by running a full session. `/proveit` and Fast Mode now read their instructions from the plugin's own folder; before, a session could pick up an older copy elsewhere on the computer. The deep dive script moved to `workflows/swarm.js`, where Claude Code can run it by name (`proveit:swarm`). It could not be started from `scripts/`, so the session wrote its own shorter version. The setup instructions no longer tell people to install the public Lenny's Podcast server, which has been shut down.
@@ -60,7 +61,7 @@ Brain Dump → Discovery → Research → Findings Review
                                               Outputs:
                                               - Slide deck (stakeholder conversation)
                                               - Validation Playbook (in discovery.md)
-                                              - spec.md PRD (engineering handoff)
+                                              - spec.md (the first piece to build)
                                               - design-brief.md (designer handoff)
                                               - claude-design-prompts.md (4 paste-ready Claude Design prompts)
                                                       ↓
@@ -362,19 +363,15 @@ Practical experiments tied to remaining unknowns:
 
 For ideas that ran Wave 3: the playbook references `scenarios-N.md` for the ready-to-run artefacts.
 
-**3. PRD / Tech Spec (`spec.md`)**
+**3. Spec (`spec.md`)**
 
-Engineers don't read decks. The spec is the format that drops cleanly into Linear, Jira, or Notion. Generated alongside the slide deck, structured for ticketing:
+Engineers don't read decks. The spec is for whoever builds it: a team, Claude Code, or an automated build pipeline. It covers the smallest piece a user would notice that tests the most important open bet.
 
-- Problem statement (from brain dump + discovery)
-- Target user + JTBD + today's workaround + switching trigger
-- Success metrics (pulled directly from kill criteria in `pre-mortem-N.md` so the team's leading indicators are the same conditions the PM committed to monitor)
-- Functional requirements with acceptance criteria, IDs ready for ticketing
-- Non-functional requirements (security, performance, accessibility, reliability)
-- Out of scope (deliberate, prevents scope creep)
-- Open questions and assumptions (cross-referenced with Live Bets section in `discovery.md`)
-- T-shirt size and technical risks (from Technical Feasibility swarm agent)
-- References back to all source docs
+- **`Handoff` line:** `GO`, or `NOT YET` and what is missing. The rules are in `agents/proveit.md`, Phase 8 Output 3. The PM can choose to build anyway, and the line records it.
+- **What, Why, Success Criteria, Decisions, Constraints, Out of Scope:** the parts a builder works from. The headings are fixed and each criterion is one line with an id and one tag (`unit`, `e2e`, `eval`, `manual`), so a tool can read them.
+- **Later pieces, Target user, Success metrics, Live bets, Size and technical risks, References:** the evidence, kept in the same file. Success metrics come from the kill criteria in `pre-mortem-N.md`.
+
+ProveIt doesn't read the target code. Whoever builds it checks that no criterion is already true.
 
 **4. Design Brief (`design-brief.md`)**
 
@@ -430,7 +427,7 @@ ProveIt writes separate files per research phase. `discovery.md` is the index �
 ├── scenarios-1.md                     # NEW Phase 6.7 — Wave 3 scenarios + experiment artefacts
 ├── deck.html                          # Slide deck (Phase 8)
 ├── review-1.md                        # Cross-model review (independent OpenAI model, GPT-6.3 Astra by default)
-├── spec.md                            # PRD / tech spec for engineering handoff
+├── spec.md                            # The first piece to build, with checkable criteria
 ├── design-brief.md                    # Designer handoff — user flows, interaction patterns, rationale (NEW v3.5)
 └── claude-design-prompts.md           # 4 paste-ready Claude Design prompt blocks (NEW v3.5)
 ```
@@ -507,7 +504,7 @@ Status: [Researching / Needs more discovery / Ready for handoff / Kill signal]
 | Wave 3 — Scenario & Experiment | Opus | Probabilistic framing + writing production-ready artefacts requires judgement |
 | Slide deck | Opus (main session) | Structured output from synthesised content |
 | Validation Playbook | Opus | Creative + strategic, connecting gaps to experiments |
-| spec.md PRD generation | Opus | Translating synthesis into engineering-ready structure |
+| spec.md generation | Opus | Translating synthesis into engineering-ready structure |
 | Next Steps | Opus | Simple — presenting options |
 
 Single ProveIt agent runs on Opus. All subagents explicitly use `model: "sonnet"`.
