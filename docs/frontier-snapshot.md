@@ -178,8 +178,7 @@ ProveIt's outputs feed downstream AI tools; this section keeps those references 
 
 - **Claude Design is now part of Claude.** The standalone site closed on 2026-12-14. A design can start in any
   chat, in Claude Code or from the Artifacts page, on every plan including Free. `/design-sync` now publishes
-  only to Design System artifacts. **ProveIt's `claude-design-prompts.md` instructions need checking against
-  this.**
+  only to Design System artifacts. ProveIt's handoff instructions were updated to match on 2026-12-27.
 - **Claude Code** defaults to Opus 5.6 and Sonnet 5.6 on most plans (2026-12-21). Dynamic Workflows are on all paid
   plans. **Agent Teams are still experimental and off by default** (docs read 2026-12-26). Snapshot v5 was
   wrong to call them stable.
