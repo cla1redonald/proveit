@@ -5,7 +5,7 @@ import "server-only";
  *
  * Takes the stored transcript/session and returns structured deck content
  * plus the 3 text artifacts (spec, design brief, prompts). Uses claude-haiku
- * (cheapest capable model), capped at 2048 tokens, JSON-only output.
+ * (cheapest capable model), JSON-only output.
  *
  * Returns null gracefully when ANTHROPIC_API_KEY is unset (callers handle).
  * Retries once on malformed JSON, then throws.
@@ -15,6 +15,7 @@ import "server-only";
  */
 
 import { z } from "zod";
+import { BUNDLE_MODEL } from "@/lib/models";
 import type { ValidationSession } from "@/types/index";
 
 // ─── Output schema ────────────────────────────────────────────────────────────
@@ -125,8 +126,9 @@ export async function composeDeckContent(
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     const response = await client.messages.create({
-      model: "claude-haiku-4-5",
-      max_tokens: 2048,
+      model: BUNDLE_MODEL,
+      max_tokens: 8192, // thinking counts towards this too
+      output_config: { effort: "low" },
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: userPrompt }],
     });

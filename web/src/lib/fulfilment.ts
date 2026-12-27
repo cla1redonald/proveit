@@ -85,7 +85,7 @@ export async function fulfilOrder(orderId: string): Promise<void> {
       const deckData: DeckData = {
         ideaSummary: order.ideaSummary ?? session.ideaSummary,
         scores: session.scores,
-        killSignals: session.killSignals,
+        killSignals: isValidationSession(order.transcript) ? session.killSignals : null,
         findings: composed.findings,
         recommendations: composed.recommendations,
         soWhat: composed.soWhat,
@@ -170,7 +170,9 @@ function isValidationSession(v: unknown): v is ValidationSession {
   return (
     typeof o.ideaSummary === "string" &&
     Array.isArray(o.messages) &&
-    typeof o.scores === "object"
+    Array.isArray(o.killSignals) &&
+    typeof o.scores === "object" &&
+    o.scores !== null
   );
 }
 

@@ -103,7 +103,7 @@ describe("POST /api/chat, research", () => {
     create.mockResolvedValue(stream([start, ...text("x"), end("end_turn")]) as never);
     await (await post({})).text();
     // 20,000 in at $3/M + 1,000 out at $15/M + 2 searches at $0.01
-    expect((await checkSpend("127.0.0.1", 0)).ipSpendUsd).toBeCloseTo(0.095, 5);
+    expect((await checkSpend("127.0.0.1", 0)).ipSpendUsd).toBeCloseTo(0.07, 5);
   });
 
   it("records the estimate when an answer fails partway, and nothing when it never started", async () => {

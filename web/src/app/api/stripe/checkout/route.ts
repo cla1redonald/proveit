@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
                 product_data: {
                   name: "ProveIt Full Bundle",
                   description:
-                    "Gamma deck, spec.md, design-brief.md, and paste-ready Claude Design prompts for your validated idea.",
+                    "A slide deck, product spec, design brief and three follow-up research prompts for your idea, sent by email.",
                 },
               },
               quantity: 1,

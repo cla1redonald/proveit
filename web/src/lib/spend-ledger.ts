@@ -33,7 +33,7 @@ import type { DiscoveryPhase } from "@/types";
 // Tune these if observed real usage drifts. They're conservative-ish —
 // over-estimating shifts when the cap trips, but that's the safe direction.
 
-const COST_FAST = 0.10;
+const COST_FAST = 0.15; // up to 6 web searches
 const COST_CHAT_NO_SEARCH = 0.05;
 const COST_CHAT_BRAIN_DUMP = 0.10; // brain_dump now has web_search at max_uses 3
 const COST_CHAT_RESEARCH = 0.50; // research phase fires up to 12 web searches
@@ -58,8 +58,8 @@ const memoryStore = new Map<string, number>();
 
 /**
  * Estimate the USD cost of a single API call, for checkSpend before the call.
- * /api/fast records this estimate too. /api/chat records costFromUsage, and
- * only uses the estimate for a call that was cut off before usage arrived.
+ * Both routes record costFromUsage, and only
+ * use the estimate for a call that was cut off before usage arrived.
  */
 export function estimateCost(
   endpoint: "fast" | "chat",
@@ -78,9 +78,9 @@ export interface CallUsage {
   webSearches: number;
 }
 
-/** USD cost of a finished Sonnet 4.6 call: $3/$15 per million tokens, $10 per 1,000 searches. */
+/** USD cost of a finished Sonnet 5.6 call: $2/$10 per million tokens, $10 per 1,000 searches. */
 export function costFromUsage(u: CallUsage): number {
-  return (u.inputTokens * 3 + u.outputTokens * 15) / 1_000_000 + u.webSearches * 0.01;
+  return (u.inputTokens * 2 + u.outputTokens * 10) / 1_000_000 + u.webSearches * 0.01;
 }
 
 export interface SpendCheck {

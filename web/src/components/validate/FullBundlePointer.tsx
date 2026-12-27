@@ -79,7 +79,17 @@ export default function FullBundlePointer({ session }: FullBundlePointerProps) {
         body: JSON.stringify({
           proveitSessionId: session?.id,
           ideaSummary: session?.ideaSummary ?? "",
-          transcript: session?.messages ?? [],
+          // The deck shows the scores and kill signals, so send them with the chat
+          transcript: session
+            ? {
+                id: session.id,
+                ideaSummary: session.ideaSummary,
+                phase: session.phase,
+                messages: session.messages,
+                scores: session.scores,
+                killSignals: session.killSignals,
+              }
+            : [],
         }),
       });
 

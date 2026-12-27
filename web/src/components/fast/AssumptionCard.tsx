@@ -1,5 +1,6 @@
 "use client";
 
+import InlineText from "@/components/InlineText";
 import { useState } from "react";
 import type { AssumptionResult, Verdict } from "@/types";
 
@@ -149,7 +150,7 @@ export default function AssumptionCard({
                         letterSpacing: "0.02em",
                       }}
                     >
-                      {item.source}
+                      <InlineText text={item.source} />
                     </p>
                   )}
                   <p
@@ -160,7 +161,7 @@ export default function AssumptionCard({
                       color: "var(--text-primary)",
                     }}
                   >
-                    {item.finding}
+                    <InlineText text={item.finding} />
                   </p>
                 </li>
               ))}

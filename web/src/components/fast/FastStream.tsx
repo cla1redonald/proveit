@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useStream } from "@/hooks/useStream";
 import AssumptionCard from "./AssumptionCard";
 import StreamingIndicator from "./StreamingIndicator";
+import InlineText from "@/components/InlineText";
 import EmailCaptureForm from "@/components/EmailCaptureForm";
 import { captureEvent } from "@/lib/posthog";
 import type { AssumptionResult, Verdict, StreamEvent } from "@/types";
@@ -43,8 +44,8 @@ function parseAssumptions(text: string): ParsedAssumption[] {
     const category = dashIdx >= 0 ? headerText.slice(0, dashIdx).trim() : headerText;
     const statement = dashIdx >= 0 ? headerText.slice(dashIdx + 1).trim() : "";
 
-    // Parse verdict
-    const verdictMatch = block.match(/Verdict:\s*(SUPPORTED|WEAK|CONTRADICTED)/i);
+    // Parse verdict (Claude sometimes puts the label in bold)
+    const verdictMatch = block.match(/Verdict:[\s*]*(SUPPORTED|WEAK|CONTRADICTED)/i);
     const verdict = verdictMatch
       ? (verdictMatch[1].toUpperCase() as Verdict)
       : null;
@@ -85,20 +86,15 @@ function buildAssumptionResult(parsed: ParsedAssumption): AssumptionResult {
     category: categoriseAssumption(parsed.category),
     verdict: parsed.verdict ?? "WEAK",
     evidence: parsed.evidenceLines.slice(0, 4).map((line) => {
-      const colonIdx = line.indexOf(":");
-      if (colonIdx > 0 && colonIdx < 80) {
-        return {
-          source: line.slice(0, colonIdx).trim(),
-          finding: line.slice(colonIdx + 1).trim(),
-        };
-      }
-      return { source: "", finding: line };
+      // "[Name](https://…): finding" or "Name: finding". The colon in an address doesn't count.
+      const m = line.match(/^((?:\*\*)?\[[^\]]+\]\([^)\s]+\)(?:\*\*)?|[^:]{1,80}?|https?:\/\/\S+?):\s+(.+)$/);
+      return m ? { source: m[1].trim(), finding: m[2].trim() } : { source: "", finding: line };
     }),
   };
 }
 
 function extractQuickVerdict(text: string): string {
-  const match = text.match(/\*\*Quick verdict:\*\*\s*(.+?)(?:\n|$)/);
+  const match = text.match(/\*\*Quick verdict:\*\*\s*(.+?)(?:\n|$)/i);
   return match ? match[1].trim() : "";
 }
 
@@ -108,6 +104,7 @@ export default function FastStream({ idea, onReset }: FastStreamProps) {
   const [streamText, setStreamText] = useState("");
   const [isComplete, setIsComplete] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null); // Claude failed partway
   const hasStarted = useRef(false);
 
   // Clear searching indicator when stream ends or errors — guards against
@@ -137,6 +134,7 @@ export default function FastStream({ idea, onReset }: FastStreamProps) {
       captureEvent("fast_check_completed");
     } else if (event.type === "error") {
       setIsSearching(false);
+      setFailure(event.message);
       captureEvent("fast_check_errored");
     }
   }, []);
@@ -260,13 +258,13 @@ export default function FastStream({ idea, onReset }: FastStreamProps) {
               color: "var(--text-secondary)",
             }}
           >
-            {quickVerdict}
+            <InlineText text={quickVerdict} />
           </p>
         </div>
       )}
 
       {/* Error state */}
-      {error && (
+      {(error || failure) && (
         <div
           className="mt-[var(--space-6)] rounded-[var(--radius-lg)] border p-[var(--space-5)]"
           style={{
@@ -281,15 +279,16 @@ export default function FastStream({ idea, onReset }: FastStreamProps) {
               color: errorReason ? "var(--text-primary)" : "var(--text-secondary)",
             }}
           >
-            {errorReason ? error : "Something went wrong. Try again."}
+            {errorReason ? error : failure ?? "Something went wrong. Try again."}
           </p>
           {!errorReason && (
             <button
               onClick={() => {
                 setStreamText("");
                 setIsComplete(false);
+                setFailure(null);
                 hasStarted.current = false;
-                startStream("/api/fast", { idea }, handleText, handleEvent);
+                startStream("/api/fast", { idea }, handleText, handleEvent).then(() => setIsComplete(true));
               }}
               className="outline-btn inline-flex items-center justify-center px-[var(--space-4)] py-[var(--space-2)] rounded-[var(--radius-md)] font-sans text-xs font-medium uppercase tracking-[0.08em] border"
             >
@@ -303,7 +302,7 @@ export default function FastStream({ idea, onReset }: FastStreamProps) {
       )}
 
       {/* Action buttons — shown when complete */}
-      {isComplete && !error && (
+      {isComplete && !error && !failure && (
         <div
           className="mt-[var(--space-8)] flex flex-col sm:flex-row gap-[var(--space-3)]"
           style={{ animation: "card-enter 0.3s ease-out forwards" }}

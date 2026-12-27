@@ -1,10 +1,11 @@
 import "server-only";
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { anthropic } from "@/lib/anthropic";
+import { SITE_MODEL } from "@/lib/models";
 import { buildFastCheckPrompt } from "@/lib/prompts";
 import { checkRateLimit, getClientIp, RATE_LIMITS } from "@/lib/rate-limit";
 import { checkSpend, estimateCost, recordSpend } from "@/lib/spend-ledger";
+import { RefusedError, streamClaude, type StreamCost } from "@/lib/stream-claude";
 import { captureServerException } from "@/lib/posthog-server";
 
 export const runtime = "nodejs";
@@ -94,47 +95,53 @@ export async function POST(req: NextRequest) {
   const { idea } = parsed.data;
   const encoder = new TextEncoder();
 
+  let visitorLeft = false;
+  const abortController = new AbortController();
+
   const stream = new ReadableStream({
+    // The visitor left: stop paying for the answer.
+    cancel() {
+      visitorLeft = true;
+      abortController.abort();
+    },
     async start(controller) {
-      // 90s application-level timeout (see /api/chat for rationale).
-      const abortController = new AbortController();
-      const timeoutId = setTimeout(() => abortController.abort(), 90_000);
+      // Inside Vercel's 300s limit: several searches, then the three verdicts.
+      const timeoutId = setTimeout(() => abortController.abort(), 200_000);
+      const cost: StreamCost = { spent: 0, unfinished: false };
 
       try {
-        const anthropicStream = await anthropic.messages.create(
-          {
-            model: "claude-sonnet-4-6",
-            max_tokens: 8096,
+        await streamClaude({
+          params: {
+            model: SITE_MODEL,
+            max_tokens: 16_000,
+            output_config: { effort: "low" },
             system: buildFastCheckPrompt(),
             messages: [{ role: "user", content: idea }],
-            stream: true,
+            tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 6 }],
           },
-          { signal: abortController.signal }
-        );
-
-        for await (const event of anthropicStream) {
-          if (
-            event.type === "content_block_delta" &&
-            event.delta.type === "text_delta"
-          ) {
-            controller.enqueue(encoder.encode(event.delta.text));
-          }
-        }
+          signal: abortController.signal,
+          send: (chunk) => controller.enqueue(encoder.encode(chunk)),
+          cost,
+        });
 
         // Emit done event for consistency with /api/chat streaming protocol
         controller.enqueue(encoder.encode('\ndata: {"type":"done"}\n'));
-
-        // Record successful spend in the daily ledger. Errors are swallowed
-        // by recordSpend itself — best-effort, ledger drift is acceptable.
-        await recordSpend(ip, fastCost);
       } catch (err) {
+        if (visitorLeft) return; // nobody to tell; `finally` still records the cost
+
         const anthropicErr = err as {
           status?: number;
           error?: { type?: string };
           name?: string;
         };
 
-        if (anthropicErr.name === "AbortError" || abortController.signal.aborted) {
+        if (err instanceof RefusedError) {
+          controller.enqueue(
+            encoder.encode(
+              '\ndata: {"type":"error","message":"Claude declined to check that idea. Try rewording it."}\n'
+            )
+          );
+        } else if (anthropicErr.name === "AbortError" || abortController.signal.aborted) {
           controller.enqueue(
             encoder.encode(
               '\ndata: {"type":"error","message":"Response timed out. Please try again."}\n'
@@ -176,7 +183,14 @@ export async function POST(req: NextRequest) {
         }
       } finally {
         clearTimeout(timeoutId);
-        controller.close();
+        // Before close, and for failed calls too: those are billed.
+        const total = cost.spent + (cost.unfinished ? fastCost : 0);
+        if (total > 0) await recordSpend(ip, total);
+        try {
+          controller.close();
+        } catch {
+          // The visitor already left, so the stream is closed
+        }
       }
     },
   });

@@ -35,7 +35,8 @@ export interface Recommendation {
 export interface DeckData {
   ideaSummary: string;
   scores: ConfidenceScores;
-  killSignals: KillSignal[];
+  /** null when the order holds no kill-signal data, so the deck must not say "none" */
+  killSignals: KillSignal[] | null;
   findings: Finding[];
   recommendations: Recommendation[];
   soWhat: string;
@@ -351,8 +352,11 @@ function slideScores(scores: ConfidenceScores): string {
   </section>`.trim();
 }
 
-function slideKillSignals(killSignals: KillSignal[]): string {
-  if (killSignals.length === 0) {
+function slideKillSignals(killSignals: KillSignal[] | null): string {
+  if (!killSignals?.length) {
+    const [title, text] = killSignals
+      ? ["No critical kill signals detected.", "The validation found no hard stop signals. Continue with normal risk management."]
+      : ["Kill signals were not recorded.", "This order came without the validation's kill-signal data, so check the chat before relying on this deck."];
     return `
   <!-- ===== 03 · KILL SIGNALS (none) ===== -->
   <section data-label="Risk signals">
@@ -360,12 +364,12 @@ function slideKillSignals(killSignals: KillSignal[]): string {
       <div class="pad">
         <div class="content-head anim">
           <span class="eyebrow">Risk signals</span>
-          <h2 class="slide-title">No critical kill signals detected.</h2>
+          <h2 class="slide-title">${esc(title)}</h2>
         </div>
         <div class="content-body anim-2">
           <div class="card accent" style="display:flex;align-items:center;gap:16px;padding:24px 28px;">
             <svg width="32" height="32" style="color:#fff;flex:0 0 auto;"><use href="#ic-shield"/></svg>
-            <span style="font:700 20px/1.3 var(--font-sans);color:#fff;">The validation found no hard stop signals. Continue with normal risk management.</span>
+            <span style="font:700 20px/1.3 var(--font-sans);color:#fff;">${esc(text)}</span>
           </div>
         </div>
       </div>

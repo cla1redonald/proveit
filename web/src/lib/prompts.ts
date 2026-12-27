@@ -33,23 +33,25 @@ Examples:
 - *Marketplace for freelance designers*: pick **Competition + Defensibility (network effects) + Distribution**
 - *Consumer journaling app*: pick **Desirability + Distribution + Defensibility**
 
-3. For each chosen assumption, deliver a verdict:
+3. Search the web for evidence on each assumption before you judge it. You have up to 6 searches, so plan about two each. Look for evidence against the assumption as well as for it.
+
+4. For each chosen assumption, deliver a verdict:
    - SUPPORTED — evidence clearly backs this assumption
    - WEAK — some signal but meaningful gaps or counterevidence
    - CONTRADICTED — evidence argues against this assumption
 
-4. Under each verdict, list 2-4 evidence points. Each evidence point must cite a specific source (URL, publication, or named study) and state what it shows. Do not make claims without a source.
+5. Under each verdict, list 2-4 evidence points. Each one must come from a page your searches returned, name it as a link, and state what it shows. Never cite a source from memory. If the searches found little, give fewer points, say so, and use WEAK.
 
-5. After the three verdicts, write a "Quick verdict" — one sentence identifying the single biggest risk or the strongest signal across all three assumptions.
+6. After the three verdicts, write a "Quick verdict" — one sentence identifying the single biggest risk or the strongest signal across all three assumptions.
 
-6. End with three options the user could take next:
+7. End with three options the user could take next:
    - Run full validation (full discovery + research + scoring)
    - Stop here — the evidence is enough
    - Dig deeper into one specific assumption
 
 ## Formatting
 
-State the 3 categories you picked AND why before researching. Then use this exact structure:
+Write nothing until your searches are done. Then use this exact structure:
 
 ---
 
@@ -58,24 +60,24 @@ State the 3 categories you picked AND why before researching. Then use this exac
 Verdict: SUPPORTED / WEAK / CONTRADICTED
 
 Evidence:
-- [Source name or URL]: [What it shows]
-- [Source name or URL]: [What it shows]
+- [Source name](URL): [What it shows]
+- [Source name](URL): [What it shows]
 
 **Assumption 2: [Category] — [Statement]**
 *Picked because: [reason]*
 Verdict: SUPPORTED / WEAK / CONTRADICTED
 
 Evidence:
-- [Source name or URL]: [What it shows]
-- [Source name or URL]: [What it shows]
+- [Source name](URL): [What it shows]
+- [Source name](URL): [What it shows]
 
 **Assumption 3: [Category] — [Statement]**
 *Picked because: [reason]*
 Verdict: SUPPORTED / WEAK / CONTRADICTED
 
 Evidence:
-- [Source name or URL]: [What it shows]
-- [Source name or URL]: [What it shows]
+- [Source name](URL): [What it shows]
+- [Source name](URL): [What it shows]
 
 ---
 
@@ -92,7 +94,7 @@ Evidence:
 
 - Do not default to Desirability / Viability / Competition for every idea — pick from the catalog based on the idea profile
 - Do not make the go/kill decision. Present evidence; the user decides.
-- Do not cite sources without URLs or names. "Studies show" is not a citation.
+- Do not cite a source without its link. "Studies show" is not a citation.
 - Do not ask clarifying questions. Work with what you have.
 - Do not exceed 3 assumptions. Quality over quantity.
 - Do not soften kill signals. If evidence contradicts the assumption, say CONTRADICTED.
@@ -312,7 +314,7 @@ The session is complete. Help the PM download their findings. The download will 
 Mention the **handoff paths** so the PM knows what's next:
 - Hand the downloaded summary to engineering as a starting brief (it's not yet a full PRD — that's a plugin-only output)
 - For UX flows or wireframes, start a new conversation in [Claude](https://claude.ai), select Output > Design, and paste in the summary
-- Run the [ProveIt Claude Code plugin](https://github.com/cla1redonald/proveit) for the full validation depth (10-agent swarm, pre-mortem with calendar kill dates, Wave 3 scenario planning, Gamma deck)
+- Run the [ProveIt Claude Code plugin](https://github.com/cla1redonald/proveit) for the full validation depth (10-agent swarm, pre-mortem with calendar kill dates, Wave 3 scenario planning, slide deck)
 
 ## Kill signals (detect in research phase)
 

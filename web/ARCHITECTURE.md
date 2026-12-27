@@ -12,10 +12,10 @@ ProveIt Web is a public Next.js 16 App Router application. It exposes the ProveI
 
 **Two modes, one product:**
 
-- **Fast Check** — Single-shot: user pastes an idea, receives three streamed assumption verdict cards. No conversation. Target completion: under 90 seconds.
+- **Fast Check** — Single-shot: user pastes an idea, receives three streamed assumption verdict cards. No conversation. Searches the web first, so it takes a minute or two.
 - **Full Validation** — Conversational: chat interface drives a multi-phase discovery loop, delegates to Anthropic's native web search for research, returns scored results with a downloadable markdown summary.
 
-**What this is not:** No auth, no database, no persistence across devices, no Gamma deck generation (cut for web MVP), no multi-user sessions.
+**What this is not:** No auth, no database, no persistence across devices, no slide deck in the free version, no multi-user sessions.
 
 ---
 
@@ -83,11 +83,11 @@ Removed since the original spec: `IdeaInput`, `ModeSelector`, `FastLayout`, `Res
 
 ### Layer 1: Model Layer — Anthropic API
 
-**Model:** `claude-sonnet-4-6` for both modes.
+**Model:** `claude-sonnet-5-6` for both modes, set in `src/lib/models.ts`. Both search the web: Fast Check up to 6 times, research up to 12.
 
 **Capabilities used:**
 - Text generation with streaming (`stream: true`)
-- Native web search tool (`type: "web_search_20250305"`) — Full Validation research phase only
+- Native web search tool (`type: "web_search_20250305"`) — Fast Check (up to 6 searches) and the Full Validation research phase (up to 12)
 
 **Failure modes and handling:**
 
@@ -109,7 +109,7 @@ Two routes. Both are POST. Both stream. Both validate inputs with Zod before tou
 
 **POST /api/fast**
 
-Single shot. Sends one Anthropic request with a full Fast Check system prompt and the user's idea. Streams back the response as plain text. No conversation history. No localStorage interaction.
+Single shot. Sends one Anthropic request with a full Fast Check system prompt, the user's idea and the web search tool, and streams the answer back as it is written. Both routes stream through `src/lib/stream-claude.ts`, which passes on the search events and carries on if Claude pauses. No conversation history. No localStorage interaction.
 
 **POST /api/chat**
 
@@ -871,7 +871,7 @@ No other secrets. No database credentials. No third-party API keys.
 
 **Chosen:** `type: "web_search_20250305"` tool built into the Anthropic SDK.
 **Rejected:** Tavily API, Firecrawl.
-**Rationale:** One fewer API key, one fewer dependency, one fewer failure mode. The native tool works with `claude-sonnet-4-6` and handles result parsing internally. The PM persona does not need to configure anything.
+**Rationale:** One fewer API key, one fewer dependency, one fewer failure mode. The native tool works with `claude-sonnet-5-6` and handles result parsing internally. The PM persona does not need to configure anything.
 
 ### Decision 2: Custom streaming protocol over SSE
 
@@ -897,11 +897,11 @@ No other secrets. No database credentials. No third-party API keys.
 **Rejected:** Server-side session tracking.
 **Rationale:** Stateless server is simpler, cheaper, and matches the no-database constraint. The client is the source of truth for session state (backed by localStorage). The server only needs the current state to inject into the system prompt — it does not need history.
 
-### Decision 6: Markdown download, no Gamma
+### Decision 6: Markdown download, no slide deck
 
 **Chosen:** Client-side markdown generation and file download.
-**Rejected:** Gamma MCP integration for web MVP.
-**Rationale:** Gamma integration requires MCP server infrastructure not present in a Next.js web app. The Claude Code plugin version uses Gamma because MCP tools are available in that runtime. For the web MVP, a markdown download provides the same reference artifact with zero infrastructure. Gamma can be added in a later version via a separate API if the Gamma HTTP API becomes available.
+**Rejected:** Making a deck in the free version.
+**Rationale:** The download gives the same content with no extra infrastructure. The plugin makes its own slide deck, and the paid bundle includes a web deck made from a fixed template (`src/lib/deck/`).
 
 ### Decision 7: `server-only` package for Anthropic client
 

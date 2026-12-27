@@ -1,5 +1,5 @@
 import "server-only";
-import { NextRequest } from "next/server";
+import { after, NextRequest } from "next/server";
 import { getStripe } from "@/lib/stripe";
 import { getOrderByCheckoutSession, markOrderPaid } from "@/lib/orders";
 import { captureServer } from "@/lib/analytics-server";
@@ -7,6 +7,7 @@ import { notifyOrderPaid } from "@/lib/notifications";
 import { fulfilOrder } from "@/lib/fulfilment";
 
 export const runtime = "nodejs";
+export const maxDuration = 300; // the bundle is made after Stripe gets its reply
 
 /**
  * POST /api/stripe/webhook
@@ -115,16 +116,16 @@ export async function POST(req: NextRequest) {
         ts: new Date().toISOString(),
       });
 
-      // Kick off automated fulfilment (fire-and-forget — must not block the 200)
+      // Fulfil after replying to Stripe. `after` keeps the function running until
+      // it is done; without it Vercel may stop the job partway.
       if (order?.id) {
-        fulfilOrder(order.id).catch((err: unknown) => {
-          console.error(
-            `[webhook] CRITICAL: fulfilOrder failed for order ${order!.id}:`,
-            err
-          );
-          // fulfilOrder already sets status='failed' on the order row
-          // so the next manual check will surface this correctly.
-        });
+        const orderId = order.id;
+        after(() =>
+          fulfilOrder(orderId).catch((err: unknown) => {
+            // fulfilOrder has already set status='failed' on the order row
+            console.error(`[webhook] CRITICAL: fulfilOrder failed for order ${orderId}:`, err);
+          })
+        );
       }
     }
 
