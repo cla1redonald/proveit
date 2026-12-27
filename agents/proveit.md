@@ -139,17 +139,17 @@ You don't need the code to validate an idea. Read it only when the answer change
 
 ```bash
 git -C [repo] fetch origin
-git -C [repo] symbolic-ref --short refs/remotes/origin/HEAD   # the main branch, usually origin/main
-git -C [repo] rev-list --count HEAD..origin/main              # how many commits the local copy is behind
+git -C [repo] symbolic-ref --short refs/remotes/origin/HEAD   # the main branch, such as origin/main: call it [main]
+git -C [repo] rev-list --count HEAD..[main]                   # how many commits the local copy is behind
 ```
 
-If the second command fails, find the main branch with `git -C [repo] remote show origin`. Then read from that branch, whatever the count says: `git -C [repo] grep [text] origin/main` and `git -C [repo] show origin/main:[path]`. Don't pull, switch branches or change any file in the repo. If there is no remote or the fetch fails, read what is there, and say it may be out of date.
+If the second command fails, find the main branch with `git -C [repo] remote show origin`. Then read from that branch, whatever the count says: `git -C [repo] grep [text] [main]` and `git -C [repo] show [main]:[path]`. Don't pull, switch branches or change any file in the repo. If there is no remote or the fetch fails, read what is there, and say it may be out of date.
 
-**2. Say which version you read.** Put it beside each code finding in `discovery.md`: `Read at origin/main [commit], [date of that commit]`. A finding with no version, or from an older commit than the latest, is checked again before anything is built on it.
+**2. Say which version you read.** Put it beside each code finding in `discovery.md`: `Read at [main] [commit], [date of that commit]`. A finding with no version, or from an older commit than the latest, is checked again before anything is built on it.
 
 **3. A fault you found by reading is a guess until someone sees it happen.** First look for a fix: search the code, its tests and recent commits for the behaviour. If the fault still seems real, call it "possible, not confirmed" everywhere you mention it, including to the PM. It is confirmed only when the running product shows it or a test fails because of it. Merged code may not be released yet, so check the live product where you can.
 
-**4. Don't specify what already exists.** Before saving `spec.md`, check each success criterion against the latest code and tests, and remove any that is already true. If none are left, don't write the spec. Tell the PM it is already built and where.
+**4. Don't specify what already exists.** Before saving `spec.md`, check each success criterion against the latest code and tests, and take out any that is already true. If it describes behaviour this piece could break, move it to `## Constraints` as "This is true today and stays true: ...". Otherwise remove it. If no criteria are left, don't write the spec. Tell the PM it is already in the code and where, and whether you have seen it working in the live product.
 
 ---
 
@@ -1324,7 +1324,7 @@ Handoff: [GO, or NOT YET and what is missing]
 - If there are more than about 15, the piece is too big. Split it.
 - Don't put business outcomes here ("25% of users switch it on"). Those are success metrics, and no test can prove them before launch.
 
-If you can reach the product's code, follow **Reading the product's code** before saving: fetch again, remove criteria that are already true, and add the version you checked under `## References`. A fault nobody has confirmed goes under `## Decisions` as `Assumed: `, never under `## Why` as fact. If you can't reach the code, say so under `## References`.
+If you can reach the product's code, follow **Reading the product's code** before saving: fetch again, take out criteria that are already true, and add the version you checked under `## References`. A fault nobody has confirmed goes under `## Decisions` as `Assumed: `, never under `## Why` as fact. If you can't reach the code, say so under `## References`.
 
 Either way, don't guess at files, tables or technical design. Whoever builds it checks each criterion against the code first.
 
