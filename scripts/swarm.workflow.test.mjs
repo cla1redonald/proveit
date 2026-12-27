@@ -1,10 +1,10 @@
-// Local test for swarm.workflow.mjs. Free: every agent call is stubbed, so no model runs.
+// Local test for workflows/swarm.js. Free: every agent call is stubbed, so no model runs.
 //   node --test scripts/swarm.workflow.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const source = readFileSync(new URL('./swarm.workflow.mjs', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../workflows/swarm.js', import.meta.url), 'utf8')
   .replace('export const meta', 'const meta')
 const AsyncFunction = (async () => {}).constructor
 

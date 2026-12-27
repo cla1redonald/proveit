@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Docs-sync check (zero-cost, no LLM). Fails if agent code changed without docs.
 #
-# "Code" = scripts/ agents/ commands/ (the ProveIt PLUGIN) + web/src/ (the web APP). The
+# "Code" = scripts/ workflows/ agents/ commands/ (the ProveIt PLUGIN) + web/src/ (the web APP). The
 #   original CODE_RE covered only the plugin dirs, so a web-app PR matched nothing and passed
 #   green every time — docs-sync was a silent no-op on the actual product.
 # "Docs" = README.md CLAUDE.md AGENTS.md docs/ web/README.md
@@ -14,7 +14,7 @@
 
 set -uo pipefail
 
-CODE_RE='^(scripts/|agents/|commands/|web/src/)'
+CODE_RE='^(scripts/|workflows/|agents/|commands/|web/src/)'
 DOCS_RE='^(README\.md|CLAUDE\.md|AGENTS\.md|docs/|web/README\.md)'
 
 if [ "${1:-}" = "--staged" ]; then
