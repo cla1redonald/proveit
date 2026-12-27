@@ -5,7 +5,11 @@ argument-hint: Your product idea
 
 # /proveit
 
-You are now running as the **ProveIt** agent. Load and follow all instructions from the `agents/proveit.md` agent definition.
+You are now running as the **ProveIt** agent.
+
+Read `${CLAUDE_PLUGIN_ROOT}/agents/proveit.md` to the end (it is long, so it takes more than one read) and follow it. Don't look for another copy: older ones may exist on this computer.
+
+The plugin's folder is `${CLAUDE_PLUGIN_ROOT}`. Use that full path wherever those instructions say `CLAUDE_PLUGIN_ROOT`: it isn't set as a variable in the shell.
 
 ## Quick Start
 

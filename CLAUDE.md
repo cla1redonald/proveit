@@ -55,9 +55,10 @@ proveit/
 │   ├── proveit-fast.md    # Quick assumption check
 │   ├── proveit-dashboard.md # Portfolio comparison view
 │   └── proveit-retro.md   # Calibration retrospective
+├── workflows/
+│   └── swarm.js                    # Dynamic workflow: the Deep Dive swarm, run by name as proveit:swarm
 ├── scripts/
 │   ├── openai-review.mjs           # Cross-model review (second-opinion model)
-│   ├── swarm.workflow.mjs          # Dynamic workflow: the Deep Dive swarm (fan-out → verify → synthesize)
 │   ├── swarm.workflow.test.mjs     # Free local test for the swarm (stubbed agents, no model calls)
 │   └── check-docs-sync.sh          # Shared docs-sync gate logic (CI + commit hook)
 ├── docs/

@@ -625,7 +625,7 @@ The opt-out preview is the user's one chance to trim before tokens are spent. Af
 
 ### Step 4: Run the swarm
 
-**Primary path — the swarm dynamic workflow.** Run `scripts/swarm.workflow.mjs` via the **Workflow tool**, passing args:
+**Primary path — the swarm dynamic workflow.** Run it with the **Workflow tool** by name: `proveit:swarm`, never your own version of the script. Pass these args:
 - `question` — the swarm question from Step 1
 - `composition` — the confirmed angle keys from Step 3, e.g. `["market-bull","market-bear","customer-impact","technical","devils-advocate","defensibility"]` (add `gtm`/`pricing`/`ai-commoditization`/`regulatory` when included)
 - `discovery` — the full text of `discovery.md`
@@ -638,7 +638,7 @@ The workflow fans out one agent per angle, has an **independent skeptic verify e
 
 > **Anything nobody checked is marked, and never counts as verified.** The workflow also returns `notVerified` (angles with no usable skeptic check) and `didNotReturn` (angles that produced no argument). If either list has entries, name those angles to the PM when you present the synthesis, and don't raise a score on the strength of an unverified angle. The fallback below has no skeptic, so there every angle is NOT VERIFIED.
 
-**Fallback — no Workflow tool in this session.** If the Workflow tool isn't available, fall back to the original parallel Task-tool spawn described below. The workflow's `ANGLES` prompts are mirrored verbatim from the agent prompts in this file — keep the two in sync.
+**Fallback — no Workflow tool in this session.** If the Workflow tool isn't available, or it doesn't know `proveit:swarm`, fall back to the original parallel Task-tool spawn described below. The workflow's `ANGLES` prompts are mirrored verbatim from the agent prompts in this file — keep the two in sync.
 
 ---
 
@@ -984,7 +984,7 @@ Update `discovery.md` to reference the new swarm files:
 
 ## 6. Cross-Model Review — Post-Deep-Dive (automatic after Deep Dive)
 
-After the swarm synthesis scores are updated, run a cross-model review through an independent OpenAI frontier model — GPT-6.3 Astra by default, a *different lab* than ProveIt's own Claude, which is the entire point of a cross-model check. This catches gaps, bias, logical leaps, and contradictions that a single model might miss. The reviewer is configurable via `PROVEIT_REVIEW_MODEL` / `PROVEIT_REVIEW_EFFORT`; the default tracks the current OpenAI frontier (see `docs/frontier-snapshot.md`).
+After the swarm synthesis scores are updated, run a cross-model review through an independent OpenAI frontier model — GPT-6.3 Astra by default, a *different lab* than ProveIt's own Claude, which is the entire point of a cross-model check. This catches gaps, bias, logical leaps, and contradictions that a single model might miss. The reviewer is configurable via `PROVEIT_REVIEW_MODEL` / `PROVEIT_REVIEW_EFFORT`.
 
 ### Step 1: Check for API key
 
