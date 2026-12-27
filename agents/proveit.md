@@ -1572,7 +1572,7 @@ If `spec.md` says `Handoff: NOT YET`, open with that instead of the first line b
 
 If the PM chose to build anyway, keep every path but don't call the idea validated. Open with: "You've chosen to build this despite [the items on the `Handoff` line]. Here's what's saved and what to do with it."
 
-> "Your idea is validated and ready for handoff. Here's what's saved and what to do with it.
+> "Your idea is ready to build. [If any bet is still open: 'These can only be tested once it exists: [bets and kill dates].'] Here's what's saved and what to do with it.
 >
 > **The bundle in this directory:**
 > - `discovery.md` — your full validation, scores, kill criteria. Comes back to this between phases.
