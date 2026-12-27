@@ -58,7 +58,7 @@
     /* Text scale — Roami text-on-dark */
     --text-primary:   var(--roami-mist);   /* #f0eee8 */
     --text-secondary: var(--roami-sage);   /* #6a8a8a */
-    --text-muted:     #4a3f35;             /* Roami neutral-700, warmer than the cool grey it replaces */
+    --text-muted:     #948a7f;             /* warm grey, about 5:1 on the page and cards */
 
     /* Accent — Roami copper (replaces ProveIt's orange-red) */
     --color-accent:       var(--roami-copper);       /* #c4956a */

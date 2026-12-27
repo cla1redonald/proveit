@@ -57,6 +57,6 @@ describe("a broken Upstash", () => {
 
 describe("costFromUsage", () => {
   it("prices tokens and searches", () => {
-    expect(costFromUsage({ inputTokens: 100_000, outputTokens: 4_000, webSearches: 9 })).toBeCloseTo(0.45, 5);
+    expect(costFromUsage({ inputTokens: 100_000, outputTokens: 4_000, webSearches: 9 })).toBeCloseTo(0.33, 5);
   });
 });

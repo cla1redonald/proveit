@@ -54,10 +54,10 @@ if (!process.env.OPENAI_API_KEY) {
 // Claude). That cross-lab independence — different training data, different failure
 // modes — is the whole point. Defaults track the current OpenAI frontier, but are
 // env-configurable so this never goes stale again as models ship:
-//   PROVEIT_REVIEW_MODEL   — e.g. gpt-5.5, gpt-5.5-pro  (default: gpt-5.5)
-//   PROVEIT_REVIEW_EFFORT  — none|low|medium|high|xhigh (default: high)
+//   PROVEIT_REVIEW_MODEL   — e.g. gpt-6.3-astra, gpt-6.2-sol (default: gpt-6.3-astra)
+//   PROVEIT_REVIEW_EFFORT  — low|medium|high|xhigh|max (default: high)
 // Bump the default here when OpenAI releases a better model.
-const MODEL = process.env.PROVEIT_REVIEW_MODEL || "gpt-5.5";
+const MODEL = process.env.PROVEIT_REVIEW_MODEL || "gpt-6.3-astra";
 const EFFORT = process.env.PROVEIT_REVIEW_EFFORT || "high";
 
 const client = new OpenAI();
@@ -87,28 +87,22 @@ Format your response as markdown with these sections:
 ## Contradictions
 ## Overall Assessment`;
 
-const messages = [
-  { role: "system", content: systemPrompt },
-  { role: "user", content },
-];
+// The Responses API: OpenAI's model pages list the GPT-6 models there.
+const request = { model: MODEL, instructions: systemPrompt, input: content, store: false };
 
 async function runReview() {
   try {
-    return await client.chat.completions.create({
-      model: MODEL,
-      reasoning_effort: EFFORT,
-      messages,
-    });
+    return await client.responses.create({ ...request, reasoning: { effort: EFFORT } });
   } catch (err) {
     // A non-reasoning model (or one that names the effort param differently) will
-    // reject reasoning_effort with a 400. Don't fail the whole review for that —
+    // reject the reasoning setting with a 400. Don't fail the whole review for that —
     // retry once without it so any configured model still works.
     const msg = String(err?.message || err);
     const isEffortParamError =
-      err?.status === 400 && /reasoning_effort|effort|unsupported|unknown.*param/i.test(msg);
+      err?.status === 400 && /reasoning|effort|unsupported|unknown.*param/i.test(msg);
     if (isEffortParamError) {
-      console.error(`[openai-review] '${MODEL}' rejected reasoning_effort — retrying without it.`);
-      return await client.chat.completions.create({ model: MODEL, messages });
+      console.error(`[openai-review] '${MODEL}' rejected the reasoning setting — retrying without it.`);
+      return await client.responses.create(request);
     }
     throw err;
   }
@@ -120,7 +114,10 @@ console.error(`[openai-review] reviewer=${MODEL} effort=${EFFORT}`);
 
 try {
   const response = await runReview();
-  console.log(response.choices[0].message.content);
+  if (response.status !== "completed" || !response.output_text) {
+    throw new Error(`no complete review came back (status: ${response.status})`);
+  }
+  console.log(response.output_text);
 } catch (err) {
   // Clean, actionable message instead of a Node stack trace — the agent surfaces
   // this to the PM and skips the review gracefully rather than failing the session.

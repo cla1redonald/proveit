@@ -33,7 +33,7 @@ For each valid file, extract:
 - **Status** — from `Status: [value]` in the Confidence Score section
 - **Next kill date** — from the `## Live bets` table, take the earliest Kill date among rows with Status `Open`. If it is before today, show `OVERDUE [date]`. If the section exists but isn't in table form (older sessions), or no `Open` row has a real date (`TBC`), show `check`. If there are no `Open` rows, or no section, show `-`.
 - **Last updated** — from `Last updated: [date]` in the header
-- **Gamma deck** — from the `## Gamma Deck` section. Distinguish between: a URL (deck exists), "Not yet generated" (no deck), or missing section (show `-`).
+- **Deck** — from the `## Slide deck` section (`## Gamma Deck` in older sessions). Distinguish between: a URL or `deck.html` (deck exists), "Not yet generated" (no deck), or missing section (show `-`).
 
 If any field is missing, show `-` in that column.
 
@@ -70,7 +70,7 @@ If any ideas have extra score columns (e.g. Strategy Alignment), add those colum
 After the table, show a brief summary:
 - How many ideas total
 - How many are "Ready for handoff" or scored 6+ across all three
-- How many have Gamma decks generated
+- How many have a deck
 - Any kill signals detected
 - Every idea with an overdue kill date, by name: "Run `/proveit` in [directory] to record what happened"
 - How many files were skipped as non-ProveIt (if any)

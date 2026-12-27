@@ -8,7 +8,7 @@ Products don't fail at launch — they fail at the idea, when nobody checked if 
 
 ## What It Does
 
-Takes a raw product idea through Desirability, Viability, and light Feasibility assessment using structured discovery and automated market research. Outputs a confidence score and a handoff bundle: `discovery.md`, `spec.md`, a Gamma deck, `design-brief.md` (synthesis any designer can read), and `claude-design-prompts.md` (four paste-ready prompt blocks pre-populated with the PM's evidence for use in Claude Design on claude.ai).
+Takes a raw product idea through Desirability, Viability, and light Feasibility assessment using structured discovery and automated market research. Outputs a confidence score and a handoff bundle: `discovery.md`, `spec.md`, a slide deck, `design-brief.md` (synthesis any designer can read), and `claude-design-prompts.md` (four paste-ready prompt blocks pre-populated with the PM's evidence for use in Claude Design on claude.ai).
 
 ## Staying Current
 
@@ -30,7 +30,7 @@ Or for a quick assumption check (10-15 min):
 /proveit:proveit-fast [your idea]
 ```
 
-Surfaces the 3 assumptions most likely to kill the idea, with research evidence. No full discovery loop, no Gamma deck.
+Surfaces the 3 assumptions most likely to kill the idea, with research evidence. No full discovery loop, no slide deck.
 
 ```
 /proveit:dashboard
@@ -75,7 +75,6 @@ Research phases are delegated to Sonnet subagents for speed.
 
 ## MCP Tools Used
 
-- **Gamma** — Generates technical handoff presentations (`mcp__claude_ai_Gamma__generate`)
 - **Firecrawl** — Competitor/market research (`firecrawl_search`, `firecrawl_scrape`, `firecrawl_agent`)
 - **WebSearch/WebFetch** — Fallback web research
 

@@ -30,6 +30,11 @@ export class ResponseCollector {
           block.text = String(block.text ?? "") + delta.text;
         } else if (delta.type === "input_json_delta") {
           this.json[event.index] += delta.partial_json ?? "";
+        } else if (delta.type === "thinking_delta") {
+          block.thinking = String(block.thinking ?? "") + delta.thinking;
+        } else if (delta.type === "signature_delta") {
+          // Claude checks this when a paused answer is sent back, so keep it exact
+          block.signature = delta.signature;
         } else if (delta.type === "citations_delta") {
           block.citations = [...((block.citations as unknown[] | null) ?? []), delta.citation];
         }

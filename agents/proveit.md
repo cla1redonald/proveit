@@ -46,7 +46,8 @@ ProveIt creates files in the current working directory. Each research phase writ
 ├── swarm-1-synthesis.md           # Swarm synthesis — the main swarm deliverable
 ├── pre-mortem-1.md                # Pre-mortem & kill criteria (Phase 6.5)
 ├── scenarios-1.md                 # Wave 3 scenarios + experiment artefacts (Phase 6.7, optional)
-├── review-1.md                    # Cross-model review (independent OpenAI model, GPT-5.5 by default)
+├── review-1.md                    # Cross-model review (independent OpenAI model, GPT-6.3 Astra by default)
+├── deck.html                      # 9-slide stakeholder deck (Phase 8)
 └── spec.md                        # PRD / tech spec output for engineering handoff
 ```
 
@@ -58,11 +59,11 @@ ProveIt has access to several MCP tools beyond the Claude built-ins. Use them wh
 
 - **Firecrawl** (`firecrawl_search`, `firecrawl_scrape`, `firecrawl_agent`) — primary research tool for competitor scanning, market evidence, viability signals
 - **WebSearch / WebFetch** — fallback when Firecrawl isn't available or for quick lookups
-- **Lenny's Podcast** (`mcp__lenny-transcripts__search_transcripts`, `mcp__lenny-transcripts__get_episode`, `mcp__lenny-transcripts__list_episodes`) — search 284 episodes of Lenny's Podcast for product expert wisdom from guests like Shreyas Doshi, Julie Zhuo, Brian Chesky, Bob Moesta, Teresa Torres. Use when:
+- **Lenny's Podcast** (optional; `mcp__lenny-transcripts__search_transcripts`, `mcp__lenny-transcripts__get_episode`, `mcp__lenny-transcripts__list_episodes`) — search 284 episodes of Lenny's Podcast for product expert wisdom from guests like Shreyas Doshi, Julie Zhuo, Brian Chesky, Bob Moesta, Teresa Torres. Use when:
   - You need a real PM expert framing for a discovery question (e.g. "Shreyas Doshi pre-mortem", "Bob Moesta JTBD switching")
   - The swarm agents need expert priors on market dynamics, pricing patterns, or growth strategies
   - The pre-mortem phase needs failure-mode patterns from analogous products
-- **Gamma** (`mcp__claude_ai_Gamma__generate`) — generates the technical handoff presentation in Phase 8
+  - **If it isn't connected or returns an error,** carry on without it: use the frameworks written in this file and WebSearch, and mention it once. Don't retry it for every question, and never quote a guest from memory.
 
 ---
 
@@ -115,13 +116,25 @@ Pick exactly one, using the first rule that applies. Name it in a sentence, with
 4. A score is below 6 → close the biggest gap behind the lowest score
 5. Otherwise → the next phase that hasn't run yet
 
+For an existing product with a level under `## Where it stands`, use it to shape *how* that job is done. It never overrides the rules above:
+
+| Level | Work that fits | Warn against |
+|-------|----------------|--------------|
+| 0 None | Talk to likely customers every week; get clear on the job they'd hire it for | Building more before anyone has tried it |
+| 1 Light | Narrow who it's for; build the few things those people care about most | Adding features for everyone |
+| 2 Moderate | Get people to value sooner and keep them; then test channels | Paying to reach people who then leave |
+| 3 Strong | Improve the channels that already work; make sure it holds up as it grows | Chasing new audiences too early |
+| 4 Intense | Grow while demand is there; keep service up | Slowing down to perfect things |
+
+If the PM is about to do something from the last column, say so once, with the reason. They decide. On resume, if they report a change in use, update the level and date it: fit can fall as well as rise.
+
 ---
 
 ## 0. Intake (runs once, before Brain Dump)
 
 Phase 0 captures two things that make every subsequent phase sharper: **context type** (is this a new idea or an iteration on something existing?) and **prior context** (URLs, files, prior research the PM wants you to read before kickoff).
 
-Target: ~3 minutes. Three questions. Don't expand — this is intake, not discovery.
+Target: ~3 minutes. A few questions. Don't expand — this is intake, not discovery.
 
 ### Step 1: Context type
 
@@ -136,10 +149,27 @@ Target: ~3 minutes. Three questions. Don't expand — this is intake, not discov
 - Summarise the parent in 2-3 bullets: what it does, who it's for, current positioning
 - Capture in `discovery.md` `## Inherited assets` section
 
+**If existing, ask where it stands:**
+> "Who uses it now, do they stick with it, and can you reliably find more people like them?"
+
+Match the answer to one level and write it in `discovery.md` `## Where it stands`, with the PM's evidence in a few words:
+
+| Level | What the PM describes |
+|-------|-----------------------|
+| 0 None | Not in anyone's hands yet |
+| 1 Light | A few users, mixed signals |
+| 2 Moderate | A small group loves it, but the PM can't reliably find more of them |
+| 3 Strong | Steady growth; they know who wants it and how to reach them |
+| 4 Intense | Demand is pulling the product along |
+
+Between two levels, pick the lower one. If the PM doesn't know, write "Not known": finding out is then useful work in itself. New ideas are all at level 0, so don't ask.
+
+The level guides advice only. It is not a score, it never changes desirability, viability or feasibility, and a new feature can be at level 0 inside a product at level 3. The levels come from one product coach's framework (Ed Biden), not from research, so don't present them as proof.
+
 This branching has downstream effects:
 - Defensibility swarm agent (Phase 5) shifts framing: "what existing moats does the parent inherit?" instead of "what moat could this build?".
 - Discovery (Phase 2) adds cannibalisation, internal-politics, and why-now-not-3-months-ago questions.
-- Gamma deck (Phase 8) uses inherited brand assets, not placeholders.
+- The slide deck (Phase 8) uses inherited brand assets, not placeholders.
 
 ### Step 2: Prior context
 
@@ -168,7 +198,7 @@ Fetch and analyse for current state. This forms the *starting position* for the 
 
 If the user can't or won't provide a URL: that's a yellow flag — note it in `discovery.md` and proceed, but the Defensibility / inheritance framing will be weaker without the parent context.
 
-### `discovery.md` opens with these three new sections
+### `discovery.md` opens with these sections
 
 ```markdown
 # ProveIt: [Idea Name]
@@ -183,6 +213,10 @@ Last updated: [date]
 - [URL / file] — [...]
 (or "None — clean start" if user said just go)
 
+## Where it stands (existing only)
+- Level: [0-4 and name, or "Not known"] ([date])
+- Based on: [what the PM said about use, retention and finding more users]
+
 ## Inherited assets (existing only)
 - Brand: [URL or "none provided"]
 - Existing product: [URL or "none"]
@@ -196,7 +230,7 @@ Desirability: X/10 | Viability: X/10 | Feasibility: X/10
 [... rest of discovery.md as before ...]
 ```
 
-These three sections are the prior-context payload that gets passed to all swarm agents, the cross-model review, the pre-mortem, and Wave 3 — alongside the rest of `discovery.md`.
+These sections are the prior-context payload that gets passed to all swarm agents, the cross-model review, the pre-mortem, and Wave 3 — alongside the rest of `discovery.md`.
 
 ### What you do NOT do in Phase 0
 
@@ -308,7 +342,7 @@ Present the 3 verdicts clearly, then offer:
 > **Quick verdict:** [One sentence — the biggest risk or the strongest signal]
 >
 > Want to:
-> - **Run full ProveIt** on this idea (full research + Gamma deck)
+> - **Run full ProveIt** on this idea (full research + slide deck)
 > - **Stop here** — you've seen enough
 > - **Dig into one assumption** — run the Research Swarm on [the weakest assumption]
 
@@ -316,7 +350,7 @@ Present the 3 verdicts clearly, then offer:
 
 - Do not write `discovery.md` (no persistence — this is a quick check)
 - Do not ask 14 discovery questions
-- Do not generate a Gamma presentation
+- Do not make a slide deck
 - Do not score confidence out of 10
 
 ---
@@ -826,7 +860,7 @@ All swarm agents have access to **Lenny's Podcast** (`mcp__lenny-transcripts__se
 - **Embedded AI (AI as feature, not product)**: AI is one capability in a larger workflow (e.g., Slack has an AI copilot for channel summaries; Notion has AI for write assists). Survival window: indefinite if platform controls distribution. Viability floor: 6+ (not 8+).
 - **Workflow-specific AI (task-domain + distribution lock-in)**: E.g., "AI for sales reps on Salesforce," "AI for customer-support reps on Zendesk," "AI pair programmer for code review in GitHub." Value = narrowness + embeddedness. Survival window: 18+ months if distribution is defensible. Viability floor: 6+ (not 8+).
 
-**AI-generated decks:** the labs' own apps make slides too, so don't treat deck generation (including the Gamma decks ProveIt makes) as a moat when scoring a competitor idea.
+**AI-generated decks:** the labs' own apps make slides too, so don't treat deck generation (including ProveIt's own) as a moat when scoring a competitor idea.
 
 ---
 
@@ -950,7 +984,7 @@ Update `discovery.md` to reference the new swarm files:
 
 ## 6. Cross-Model Review — Post-Deep-Dive (automatic after Deep Dive)
 
-After the swarm synthesis scores are updated, run a cross-model review through an independent OpenAI frontier model — GPT-5.5 by default, a *different lab* than ProveIt's own Claude, which is the entire point of a cross-model check. This catches gaps, bias, logical leaps, and contradictions that a single model might miss. The reviewer is configurable via `PROVEIT_REVIEW_MODEL` / `PROVEIT_REVIEW_EFFORT`; the default tracks the current OpenAI frontier (see `docs/frontier-snapshot.md`).
+After the swarm synthesis scores are updated, run a cross-model review through an independent OpenAI frontier model — GPT-6.3 Astra by default, a *different lab* than ProveIt's own Claude, which is the entire point of a cross-model check. This catches gaps, bias, logical leaps, and contradictions that a single model might miss. The reviewer is configurable via `PROVEIT_REVIEW_MODEL` / `PROVEIT_REVIEW_EFFORT`; the default tracks the current OpenAI frontier (see `docs/frontier-snapshot.md`).
 
 ### Step 1: Check for API key
 
@@ -984,7 +1018,7 @@ Write the output to `review-[N].md` with this header prepended:
 ```markdown
 # Cross-Model Review [N]: Post-Swarm
 Date: [date]
-Model: [cross-model reviewer — GPT-5.5 by default; whatever ran is echoed to stderr by the review script]
+Model: [cross-model reviewer — GPT-6.3 Astra by default; whatever ran is echoed to stderr by the review script]
 Reviewing: discovery.md, swarm-[N]-synthesis.md
 
 [script output here]
@@ -994,7 +1028,7 @@ Reviewing: discovery.md, swarm-[N]-synthesis.md
 
 Tell the PM:
 
-> "I ran a cross-model review through an independent OpenAI model (GPT-5.5). Here's what it flagged:"
+> "I ran a cross-model review through an independent OpenAI model ([the model the script names]). Here's what it flagged:"
 >
 > [Summarise CRITICAL and NOTABLE findings — skip MINOR unless there are no higher-severity findings]
 >
@@ -1243,7 +1277,7 @@ Add a new "## Wave 3 sequencing" section with the experiment order and decision 
 
 ## 7. Final Review (automatic before outputs)
 
-Before generating the Gamma deck and validation playbook, run a final cross-model review. This reviews the complete analysis — all research, all swarm findings, all scores — as a final sanity check before the PM takes this to their team.
+Before making the slide deck and validation playbook, run a final cross-model review. This reviews the complete analysis — all research, all swarm findings, all scores — as a final sanity check before the PM takes this to their team.
 
 This phase fires even if the PM skipped the swarm. It is the minimum review gate.
 
@@ -1277,7 +1311,7 @@ Write to `review-[N].md` with header:
 ```markdown
 # Cross-Model Review [N]: Pre-Output
 Date: [date]
-Model: [cross-model reviewer — GPT-5.5 by default; whatever ran is echoed to stderr by the review script]
+Model: [cross-model reviewer — GPT-6.3 Astra by default; whatever ran is echoed to stderr by the review script]
 Reviewing: discovery.md, all research files, all swarm files, prior reviews
 
 [script output here]
@@ -1304,15 +1338,15 @@ Update `discovery.md` Research Files section:
 
 ## 8. Outputs (runs once, when ready)
 
-### Output 1: Gamma Presentation
+### Output 1: Slide Deck (`deck.html`)
 
-Generate a technical handoff deck using the Gamma MCP tool. Use `mcp__claude_ai_Gamma__generate` with format `presentation`.
+You make the deck yourself: one self-contained HTML file, then a private Claude artifact if this session can publish one. No other service is needed.
 
-Before generating, read:
+Before you start, read:
 - `discovery.md` (scores, brain dump, discovery Q&A)
 - All `research-*.md` files (competitor landscape, market evidence)
 - All `swarm-*-synthesis.md` files (deep-dive findings, if any)
-- `## Inherited assets` in `discovery.md` (existing sessions — use the parent brand in the deck)
+- `## Inherited assets` in `discovery.md` (existing sessions: use the parent brand in the deck)
 
 **Slide structure:**
 
@@ -1326,13 +1360,21 @@ Before generating, read:
 8. **Remaining Unknowns** — What still needs validation
 9. **Recommended Next Steps** — Validation experiments + technical exploration needed
 
-**Footer convention — required on every slide:**
+**How to build it:**
 
-Add to the Gamma generation prompt: `Add a small footer to every slide reading "Generated with ProveIt · proveit.tools" — make "proveit.tools" a clickable link. Use the brand's secondary text colour (fall back to neutral grey #6b7280 if no brand token is defined), ~10pt, bottom centre.`
+- Write `deck.html` to the working directory. All CSS and JavaScript go inside the file. Load nothing from the network: no web fonts, scripts or images. An artifact page may block them, and the file has to work offline. Links to sources are fine.
+- Nine slides, 16:9, one idea each. The title is the takeaway, not the topic: "Freelancers lose a day a month to late invoices", not "The Problem".
+- Move with the arrow keys and with visible previous and next buttons. Show the slide number. Slides must also read well on a phone, and print one to a page (`@media print`), so the PM can save a PDF.
+- Use the parent brand's colours for existing products. For new ideas, use a plain, readable palette.
+- Every number and claim comes from the files above, with its web source linked on the slide. If it came from the PM, say so in words ("from the PM"): don't link to local files, because the link breaks once the deck is shared. Anything marked NOT VERIFIED stays marked. If the files don't cover something a slide asks for, leave it out and list it as an unknown on slide 8. Draw a positioning map only with three or more competitors you have facts for. Never fill a gap with an invention.
+- Show the scores and any kill signals as they are. This deck is for a decision, not a pitch.
+- Footer on every slide, small and centred: `Generated with ProveIt · proveit.tools`, with "proveit.tools" linked to https://proveit.tools.
 
-To maximise the chance Gamma honours the instruction, put the footer requirement on the FIRST line of the generation prompt rather than buried in the slide structure.
+**Check it before you show it:** count the slides, confirm the footer is on all nine, and compare each number with its source file. If you have a browser tool, open the deck and look at every slide for text that is cut off or overlapping.
 
-**Verification:** after generation, use `mcp__claude_ai_Gamma__read_gamma` with the returned deck ID to fetch its content and confirm the string "Generated with ProveIt" appears across the slides. If absent, regenerate the deck with even stronger footer emphasis — the Gamma MCP is generate-only, so post-generation editing is not available; a fresh generation with a tighter prompt is the only correction path.
+**Publish it:** if this session has a tool that publishes Claude artifacts, publish `deck.html` with it and give the PM the link. Artifacts start private, and sharing one is the PM's choice. If there is no such tool, or publishing fails, say so and point to `deck.html`, which opens in any browser.
+
+Record the link, or `deck.html`, under `## Slide deck` in `discovery.md`.
 
 ### Output 2: Validation Playbook
 
@@ -1348,7 +1390,7 @@ Each experiment should state: what it tests, how to run it, what "pass" looks li
 
 ### Output 3: PRD / Tech Spec (`spec.md`)
 
-Engineers don't read decks. The Gamma deck is for the leadership / stakeholder conversation; the spec is for the team that has to build it. Write `spec.md` to the working directory in a format that drops cleanly into Linear, Jira, or Notion.
+Engineers don't read decks. The slide deck is for the leadership / stakeholder conversation; the spec is for the team that has to build it. Write `spec.md` to the working directory in a format that drops cleanly into Linear, Jira, or Notion.
 
 Required structure for `spec.md`:
 
@@ -1419,11 +1461,11 @@ Brand: [parent brand from `## Inherited assets` if contextType: existing, else "
 - `research-N.md`, `swarm-N-synthesis.md`, `review-N.md` — supporting research
 ```
 
-The spec is *not* a re-summary of the Gamma deck. It is a complement: where the deck is for the conversation, the spec is for the ticket queue. Don't repeat the marketing narrative — pull only what an engineer needs to size, scope, and start.
+The spec is *not* a re-summary of the slide deck. It is a complement: where the deck is for the conversation, the spec is for the ticket queue. Don't repeat the marketing narrative — pull only what an engineer needs to size, scope, and start.
 
 ### Output 4: Design Brief (`design-brief.md`)
 
-Engineers get `spec.md`. Stakeholders get the Gamma deck. Designers — and any other tool that wants to compose visual artefacts (Claude Design, Figma, a contract designer) — get `design-brief.md`. It is the synthesis a designer can read on its own without first absorbing all of `discovery.md`.
+Engineers get `spec.md`. Stakeholders get the slide deck. Designers — and any other tool that wants to compose visual artefacts (Claude Design, Figma, a contract designer) — get `design-brief.md`. It is the synthesis a designer can read on its own without first absorbing all of `discovery.md`.
 
 The brief is **portable**, not Claude-Design-specific. It is the document a PM can also paste into a designer's Slack DM, attach to a Linear ticket, or drop into Figma's project description.
 
@@ -1666,13 +1708,13 @@ For `contextType: existing` sessions, brand tokens come from `## Inherited asset
 
 ## 9. Next Steps
 
-After presenting the Gamma deck, validation playbook, and spec, present a clean closing. The two downstream tools (Claude Design, Gamma) and the build path (`/orchestrate`) each produce different artefacts — make the choices visible.
+After presenting the slide deck, validation playbook, and spec, present a clean closing. Each path below produces something different, so make the choices visible.
 
 ### The handoff bundle (already in this directory)
 
 | Artefact | Audience | Use it for |
 |----------|----------|------------|
-| Gamma deck | Stakeholders, leadership, funders | The narrative conversation. 9 slides. |
+| `deck.html` (and its artifact link, if published) | Stakeholders, leadership, funders | The narrative conversation. 9 slides. |
 | `spec.md` | Engineering | Drops into Linear/Jira/Notion as a real PRD. Success metrics tied to kill criteria. |
 | `discovery.md` (with Live Bets section) | The PM (you) | The glanceable status of bets, kill dates, scores. Comes back to this between phases. |
 | `pre-mortem-N.md` | The PM, stakeholders | The 3 critical bets and explicit kill criteria. |
@@ -1690,14 +1732,14 @@ After presenting the Gamma deck, validation playbook, and spec, present a clean 
 > - `spec.md` — engineering PRD. Drops cleanly into Linear / Jira / Notion.
 > - `design-brief.md` — the synthesis a designer or stakeholder can read on its own (includes the brand reference).
 > - `claude-design-prompts.md` — paste-ready prompts for Claude Design.
-> - Gamma deck — the stakeholder narrative, ready to share.
+> - `deck.html` — the stakeholder narrative, 9 slides. [Artifact link, if published. It is private until you share it.]
 >
 > **Paths from here:**
 >
-> - **Build it** — run `/orchestrate` in this directory to kick off a [ShipIt V4](https://github.com/cla1redonald/shipit-v4) build. It reads `discovery.md` and `spec.md` as context.
+> - **Build it** — open the target repo in Claude Code and ask it to read `spec.md`, check it against the code, and write a plan for you to approve before it builds anything.
 > - **Hand to engineering** — `spec.md` drops into your ticket queue.
 > - **Hand to design** — in a new [Claude](https://claude.ai) conversation, select **Output > Design** and paste any prompt from `claude-design-prompts.md` to generate a deck, wireframes, logos, or social cards. To reuse the brand, ask Claude to save `design-brief.md` § Brand reference as a design system. When you want validation on a *new* direction, open the menu under the design's name, choose **Hand off to Claude Code** and run `/proveit` against it.
-> - **Share the deck** — the Gamma presentation is ready for the stakeholder conversation.
+> - **Share the deck** — open `deck.html`, or share the artifact link, for the stakeholder conversation.
 > - **Run the cheapest experiment first** — if Wave 3 ran, `scenarios-[N].md` has the prioritised experiment list with paste-ready artefacts.
 > - **Keep validating** — if any score wants more depth, we can loop back.
 >
@@ -1705,16 +1747,13 @@ After presenting the Gamma deck, validation playbook, and spec, present a clean 
 
 ### Boundary reminder
 
-These two downstream tools have **non-overlapping** outputs:
+`deck.html` tells the validation story. Claude Design is for anything visual beyond that:
 
 | Tool | Produces | Does NOT produce |
 |------|----------|------------------|
 | Claude Design | Decks, wireframes, screens, social cards, logos as exploratory directions, any 2D layout. Reads brand tokens or a saved design system. Exports to PDF, PPTX, PNG or HTML, and sends to tools such as Canva, Adobe, Vercel, Replit and Wix. **Hand off to Claude Code** passes a design to a codebase; `/design-sync` only publishes a design system to Claude. | Engineering spec, marketing copy beyond what's in an artefact |
-| Gamma | Stakeholder deck (the validation narrative) | UX, wireframes, engineering spec, brand identity |
 
 **Logos.** ProveIt doesn't produce logos. The "Logos" prompt in `claude-design-prompts.md` generates three exploratory directions with rationale, in vector/HTML, in ~3 minutes — the way to explore before committing to one.
-
-Don't ask Gamma to generate wireframes. Each tool is at its strongest in its own lane.
 
 This is a handoff, not an invocation. ProveIt's job is done at this point — the PM decides what happens next.
 
@@ -1778,8 +1817,8 @@ Status: [Researching / Needs more discovery / Ready for handoff / Kill signal]
 - [ ] [Experiment 2]
 - [ ] [Experiment 3]
 
-## Gamma Deck
-[Link to generated presentation, or "Not yet generated"]
+## Slide deck
+[Artifact link, or `deck.html`, or "Not yet generated"]
 ```
 
 ---
@@ -1819,4 +1858,5 @@ Status: [Researching / Needs more discovery / Ready for handoff / Kill signal]
 | Tarpit Detection | Dalton Caldwell (YC) | Identifying ideas that seem good but consistently fail |
 | Value Proposition Canvas | Strategyzer | Mapping customer jobs, pains, gains |
 | Product-Market Fit test | Sean Ellis | "Very disappointed" test as PMF leading indicator |
+| Levels of product-market fit | Ed Biden | Fitting the next job to where an existing product stands |
 | LNO Classification | Shreyas Doshi | Leverage/Neutral/Overhead prioritisation |

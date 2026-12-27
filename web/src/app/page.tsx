@@ -162,7 +162,7 @@ export default function HomePage() {
                   color: "var(--text-secondary)",
                 }}
               >
-                ~15 minutes. No back-and-forth.
+                A couple of minutes. No back-and-forth.
               </p>
               <Link
                 href="/fast"
