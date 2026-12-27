@@ -1,11 +1,12 @@
 # ProveIt — Design Document
 
-**Version:** 3.11.1
+**Version:** 3.12.0
 **Date:** 2026-12-27
 **Author:** Claire Donald
 
 ## Changelog
 
+- **3.12.0 (2026-12-27):** Removed the AI news monitor, the frontier snapshot and the `frontier-scan` workflow. Only the AI commoditization check used them. That check now searches the labs' release notes and pricing pages live and must link and date each claim. Zones and thresholds are unchanged, but a zone's kill signal now needs a live source.
 - **3.11.1 (2026-12-27):** Found by running a full session. `/proveit` and Fast Mode now read their instructions from the plugin's own folder; before, a session could pick up an older copy elsewhere on the computer. The deep dive script moved to `workflows/swarm.js`, where Claude Code can run it by name (`proveit:swarm`). It could not be started from `scripts/`, so the session wrote its own shorter version. The setup instructions no longer tell people to install the public Lenny's Podcast server, which has been shut down.
 - **3.11.0 (2026-12-27):** ProveIt makes its own slide deck (`deck.html`, published as a private Claude artifact where the session can) and no longer uses Gamma. Intake asks existing products where they stand on product-market fit, and "the one next job" uses the answer as guidance, never as a score. Lenny's Podcast is optional in practice: sessions carry on when it is down. The second-opinion reviewer defaults to GPT-6.3 Astra. References to the retired ShipIt V4 and `/orchestrate` are gone. The plugin, package and this document now share one version number.
 - **3.9.2 (2026-12-27):** Claude Design instructions updated. The separate claude.ai/design site closed on 2026-12-14 and designs now start inside Claude (Output > Design, or `/design` in Claude Code). Removed the old project types and the claim that `/design-sync` works in both directions.
@@ -315,7 +316,7 @@ ProveIt sends its synthesis to an independent OpenAI frontier model — GPT-6.3 
 
 Results are shown transparently to the PM. CRITICAL findings are incorporated into scores. NOTABLE findings are presented for PM judgement.
 
-**Script:** `scripts/openai-review.mjs` — reads markdown from stdin, sends to the reviewer with high reasoning effort, returns structured review. The model and effort are env-configurable (`PROVEIT_REVIEW_MODEL` / `PROVEIT_REVIEW_EFFORT`) so the default can track the current frontier (see `docs/frontier-snapshot.md`) without code changes.
+**Script:** `scripts/openai-review.mjs` — reads markdown from stdin, sends to the reviewer with high reasoning effort, returns structured review. The model and effort are env-configurable (`PROVEIT_REVIEW_MODEL` / `PROVEIT_REVIEW_EFFORT`) so the default can track the current frontier without code changes.
 
 **Prerequisite:** `OPENAI_API_KEY` — loaded from a `.env` file (project dir or `~/proveit/.env`) or the shell environment. Gracefully skipped if not set.
 
