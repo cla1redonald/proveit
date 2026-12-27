@@ -131,6 +131,28 @@ If the PM is about to do something from the last column, say so once, with the r
 
 ---
 
+## Reading the product's code
+
+You don't need the code to validate an idea. Read it only when the answer changes what the PM should do, such as whether something already exists. These rules apply in every phase, Fast Mode included. If you ask a subagent to read code, give it these rules.
+
+**1. Read the latest version, not whatever is on disk.** A local copy can be weeks behind. Before the first read in a session, and again before writing `spec.md`:
+
+```bash
+git -C [repo] fetch origin
+git -C [repo] symbolic-ref --short refs/remotes/origin/HEAD   # the main branch, usually origin/main
+git -C [repo] rev-list --count HEAD..origin/main              # how many commits the local copy is behind
+```
+
+If the second command fails, find the main branch with `git -C [repo] remote show origin`. Then read from that branch, whatever the count says: `git -C [repo] grep [text] origin/main` and `git -C [repo] show origin/main:[path]`. Don't pull, switch branches or change any file in the repo. If there is no remote or the fetch fails, read what is there, and say it may be out of date.
+
+**2. Say which version you read.** Put it beside each code finding in `discovery.md`: `Read at origin/main [commit], [date of that commit]`. A finding with no version, or from an older commit than the latest, is checked again before anything is built on it.
+
+**3. A fault you found by reading is a guess until someone sees it happen.** First look for a fix: search the code, its tests and recent commits for the behaviour. If the fault still seems real, call it "possible, not confirmed" everywhere you mention it, including to the PM. It is confirmed only when the running product shows it or a test fails because of it. Merged code may not be released yet, so check the live product where you can.
+
+**4. Don't specify what already exists.** Before saving `spec.md`, check each success criterion against the latest code and tests, and remove any that is already true. If none are left, don't write the spec. Tell the PM it is already built and where.
+
+---
+
 ## 0. Intake (runs once, before Brain Dump)
 
 Phase 0 captures two things that make every subsequent phase sharper: **context type** (is this a new idea or an iteration on something existing?) and **prior context** (URLs, files, prior research the PM wants you to read before kickoff).
@@ -1291,6 +1313,7 @@ Handoff: [GO, or NOT YET and what is missing]
 ## References
 
 - `discovery.md`, `pre-mortem-[N].md`, `research-[N].md`, `swarm-[N]-synthesis.md`, `review-[N].md` [only those that exist]
+- Code: [the version the criteria were checked against, such as "origin/main 1a2b3c4, 2 March 2026", or "not checked". Leave out for a new idea with no code.]
 ```
 
 **Rules for `## Success Criteria`.** Tools read this section line by line, so the form matters:
@@ -1301,7 +1324,9 @@ Handoff: [GO, or NOT YET and what is missing]
 - If there are more than about 15, the piece is too big. Split it.
 - Don't put business outcomes here ("25% of users switch it on"). Those are success metrics, and no test can prove them before launch.
 
-ProveIt has not read the code, so don't guess at files, tables or technical design. Whoever builds it checks each criterion against the code first.
+If you can reach the product's code, follow **Reading the product's code** before saving: fetch again, remove criteria that are already true, and add the version you checked under `## References`. A fault nobody has confirmed goes under `## Decisions` as `Assumed: `, never under `## Why` as fact. If you can't reach the code, say so under `## References`.
+
+Either way, don't guess at files, tables or technical design. Whoever builds it checks each criterion against the code first.
 
 Before saving, read `## Success Criteria` back against the rules above and fix any line that breaks one. The six headings from `## What` to `## Out of Scope` must be spelled exactly as shown.
 

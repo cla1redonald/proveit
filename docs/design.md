@@ -1,11 +1,12 @@
 # ProveIt — Design Document
 
-**Version:** 3.14.0
+**Version:** 3.14.1
 **Date:** 2026-12-27
 **Author:** Claire Donald
 
 ## Changelog
 
+- **3.14.1 (2026-12-27):** ProveIt now has rules for reading a product's code. It fetches first and reads the main branch, not the copy on disk, and records which version it read. A fault found only by reading is called possible until the product or a test shows it. Success criteria that are already true are removed before `spec.md` is saved. Found by a real session that read a copy 78 commits behind and specified a fix that was already live.
 - **3.14.0 (2026-12-27):** `spec.md` can now go straight into a build pipeline. It covers one piece of work instead of the whole product, with fixed headings (What, Why, Success Criteria, Decisions, Constraints, Out of Scope) and one testable criterion per line, tagged with what will prove it. A new `Handoff` line says `GO` or `NOT YET`, so an idea with untested bets isn't built by accident. The user can choose to build anyway, and the line records it. Every resume checks the line again.
 - **3.13.0 (2026-12-27):** The Deep Dive prompts now have one home, `workflows/swarm.js`. The agent file held a second copy, and the two had drifted: nine of the ten prompts were shorter in the script. The script now has the full wording, plus what to do when the idea extends an existing product, and the fallback reads the prompts from it. The AI commoditization scoring rules moved to Step 5, where scores change, so they apply whichever way the Deep Dive ran. Added a one-line install. Removed six website planning documents from February, plus images, components and packages nothing used.
 - **3.12.0 (2026-12-27):** Removed the AI news monitor, the frontier snapshot and the `frontier-scan` workflow. Only the AI commoditization check used them. That check now searches the labs' release notes and pricing pages live and must link and date each claim. Zones and thresholds are unchanged, but a zone's kill signal now needs a live source.
