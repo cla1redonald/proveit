@@ -15,7 +15,7 @@
 //
 // Usage: check-factory-evidence.mjs <checkout of the PR head> <base ref> <branch name>
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import { join, resolve } from 'node:path';
@@ -62,6 +62,8 @@ const config = json(run.base, 'factory.config.json');
 const guards = [config, json(baseRef, 'factory.config.json')];
 // A test listed as code would skip the freeze below. The line refuses such a plan; this does not take its word for it.
 for (const t of run.threads) for (const p of t.files) if (guards.some((c) => new RegExp(c.test_re ?? TEST_RE).test(p))) fail(`${t.id}: ${p} is a test, but the plan lists it as code.`);
+// The other way round, code listed as a test could be saved with the tests.
+for (const t of run.threads) for (const p of t.tests) if (!new RegExp(config.test_re ?? TEST_RE).test(p)) fail(`${t.id}: ${p} is not a test, but the plan lists it as one.`);
 
 // 1. Scope. Compared with where the base branch and this one last met, so merging main in stays clean.
 const docs = run.docs ?? [];
@@ -79,12 +81,12 @@ const blob = (ref, p) => must('ls-tree', '-z', ref, '--', p).split(/\s+/)[2] ?? 
 for (const t of run.threads) {
   if (!git('merge-base', '--is-ancestor', t.red, 'HEAD').ok) fail(`${t.id}: its red commit is not part of this branch.`);
   // Tests and nothing else, and none of this thread's code in the commits before it either. With the code already
-  // there, "fails without the code" would not be what the run below shows. A file it shares with another thread may
-  // have been changed by that one first.
+  // there, "fails without the code" would not be what the run below shows. A file it shares may have been changed
+  // first by a thread whose own tests were saved earlier.
   const between = (from) => must('diff', '--name-only', '--no-renames', '-z', from, t.red).split('\0').filter(Boolean);
   const extra = between(`${t.red}^`).filter((p) => !t.tests.includes(p));
   if (extra.length) fail(`${t.id}: its red commit changes more than its tests: ${extra.join(', ')}`);
-  const others = new Set(run.threads.filter((x) => x !== t).flatMap((x) => x.files)), known = new Set(run.threads.flatMap((x) => x.tests));
+  const others = new Set(run.threads.filter((x) => x.red !== t.red && git('merge-base', '--is-ancestor', x.red, t.red).ok).flatMap((x) => x.files)), known = new Set(run.threads.flatMap((x) => x.tests));
   const early = between(run.base).filter((p) => !known.has(p) && !others.has(p));
   if (early.length) fail(`${t.id}: code was changed before its tests were saved: ${early.join(', ')}`);
   for (const p of t.tests) { const then = blob(t.red, p); if (!then || then !== blob('HEAD', p)) fail(`${t.id}: ${p} changed after the tests were frozen.`); }
@@ -98,10 +100,13 @@ const inDir = (cwd, ...a) => { const r = spawnSync('git', ['-C', cwd, '-c', 'cor
 const sh = (cwd, cmd) => {
   console.log(`$ ${cmd}`);
   const env = { ...process.env, TMPDIR: temp() }; delete env.NODE_TEST_CONTEXT; delete env.GITHUB_STEP_SUMMARY;
-  // In its own process group, so nothing it leaves running can print after the commands are switched back on. A
-  // process that moves itself out of the group still could: see the note at the top.
-  const r = spawnSync('bash', ['-c', cmd], { cwd, stdio: 'inherit', timeout: 15 * 60_000, killSignal: 'SIGKILL', env, detached: true });
+  // The tests never hold this check's own output, so nothing they leave running can print after the commands are
+  // switched back on: they write to a file, which is printed while commands are still off. What they leave in their
+  // process group is stopped as well.
+  const log = join(temp(), 'log'), fd = openSync(log, 'w');
+  const r = spawnSync('bash', ['-c', cmd], { cwd, stdio: ['ignore', fd, fd], timeout: 15 * 60_000, killSignal: 'SIGKILL', env, detached: true });
   try { process.kill(-r.pid, 'SIGKILL'); } catch { /* already gone */ }
+  closeSync(fd); process.stdout.write(readFileSync(log));
   return r.status;
 };
 const test = (commit, file) => {
@@ -121,12 +126,13 @@ for (const t of run.threads) for (const file of t.tests) {
   const want = [...new Set(t.proves.filter((x) => x.file === file).map((x) => x.criterion))];
   const red = test(t.red, file), green = test(head, file);
   if (green.exit === null) fail(`${t.id}: ${file} did not finish.`);
-  // Every test that ran before the code must still be there. A nameless case is only the runner reporting the file.
-  const gone = red.cases.filter((c) => c.name && !green.cases.some((g) => g.name === c.name)).map((c) => c.name);
+  // Every test that ran before the code must still be there, by name or as the parent of others: a test that
+  // failed before it reached its subtests is reported by itself, and later only through them. A nameless case is only the runner reporting the file.
+  const gone = red.cases.filter((c) => c.name && !green.cases.some((g) => g.name === c.name || g.name.startsWith(`${c.name} > `))).map((c) => c.name);
   if (gone.length) fail(`${t.id}: ${file} no longer reports ${gone.length} of its tests, for example "${gone[0]}".`);
   // A file that contains tests has to report at least one by name. This also covers tests that could not load
   // before the code and end the process early after it.
-  if (!want.length && /\b(test|it)\s*(\.\w+\s*)*\(/.test(must('cat-file', 'blob', `HEAD:${file}`)) && !green.cases.some((c) => c.name && c.state === 'passed')) fail(`${t.id}: ${file} contains tests, but none was reported as run and passed.`);
+  if (!want.length && /(?<![.\w$])(test|it)\s*(\.\w+\s*)*\(/.test(must('cat-file', 'blob', `HEAD:${file}`)) && !green.cases.some((c) => c.name && c.state === 'passed')) fail(`${t.id}: ${file} contains tests, but none was reported as run and passed.`);
   // A helper, a fixture, or tests that only pin existing behaviour: frozen above, and whatever tests it has must pass.
   if (!want.length && !green.cases.length) {
     say(`- ${t.id}: ${file} reported no tests${green.exit ? ` (exit ${green.exit})` : ''}, so nothing here checks it by itself.`);
@@ -137,7 +143,9 @@ for (const t of run.threads) for (const file of t.tests) {
   const skipped = green.cases.filter((c) => c.state === 'skipped').map((c) => c.name);
   if (skipped.length) {
     const before = blob(run.base, file) ? test(run.base, file).cases.filter((c) => c.state === 'skipped').map((c) => c.name) : [];
-    if (skipped.some((n) => !before.includes(n))) fail(`${t.id}: ${file} has skipped tests.`);
+    // Those without a name can only be counted.
+    const nameless = (names) => names.filter((n) => !n).length;
+    if (skipped.some((n) => n && !before.includes(n)) || nameless(skipped) > nameless(before)) fail(`${t.id}: ${file} has skipped tests.`);
   }
   if (!want.length) { say(`- ${t.id}: ${file} passes. The run does not claim it proves a criterion.`); continue; }
   for (const id of want) if (!green.cases.some((c) => c.state === 'passed' && names(c, id))) fail(`${t.id}: no test named ${id} ran and passed in ${file}.`);

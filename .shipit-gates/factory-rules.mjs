@@ -45,7 +45,8 @@ export function testCommand(config, paths, junit) {
 // Reads a JUnit file into [{name, state}]. A name includes the describe blocks around it, but not the
 // test file's own path, which runners use as the name when a file fails to load.
 export function readJunit(xml, file) {
-  const text = xml.replace(/<!--[\s\S]*?-->/g, '').replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, '');
+  // What a test printed goes first, in one pass with the comments, since it may hold either one's marks.
+  const own = xml.replace(/<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->/g, (m) => (m.startsWith('<!--') ? m : '')), text = own.replace(/<!--[\s\S]*?-->/g, '');
   const cases = [], suites = [];
   let cur = null;
   // Runners write the path in full, from the repo's root, or from the app's own folder ("tests/a.test.ts" for
@@ -58,6 +59,10 @@ export function readJunit(xml, file) {
     else if (tag === 'testcase') { if (close) cur = null; else { cur = { name: isFile(name) ? '' : [...suites.filter(Boolean), name].join(' > '), state: 'passed' }; cases.push(cur); if (single) cur = null; } }
     else if (cur && !close) cur.state = tag === 'skipped' ? 'skipped' : 'failed';
   }
+  // Node writes a test that has subtests as a suite, with no sign that it was skipped or marked todo. Only the totals
+  // at the end of its report show it, so each one missing from the cases is added without a name.
+  const total = (w) => Number([...own.matchAll(new RegExp(`<!-- ${w} (\\d+) -->`, 'g'))].at(-1)?.[1] ?? 0);
+  for (let n = total('skipped') + total('todo') - cases.filter((c) => c.state === 'skipped').length; n > 0; n--) cases.push({ name: '', state: 'skipped' });
   return cases;
 }
 export const names = (testCase, criterion) => new RegExp(`\\b${criterion}\\b`).test(testCase.name);
