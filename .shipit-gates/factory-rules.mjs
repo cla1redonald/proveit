@@ -14,7 +14,9 @@ export const PROTECTED = [
 export const isProtected = (path, config) =>
   PROTECTED.some((re) => re.test(path)) || (config.protected ?? []).some((p) => new RegExp(p, 'i').test(path));
 
-// Criteria a test has to prove. The others are seen in the running app or on the deployed site.
+// How a criterion can be proven, and which of those is by a test. The others are seen in the running app, on the
+// deployed site, or by Claire.
+export const VERIFIERS = ['unit', 'e2e', 'eval', 'runtime', 'smoke', 'authed-smoke', 'manual'];
 export const TESTED = new Set(['unit', 'e2e', 'eval']);
 export const DOCS_RE = '^(README\\.md|HISTORY\\.md|CHANGELOG\\.md|docs/)';
 export const TEST_RE = '(\\.(test|spec)\\.[A-Za-z0-9]+$|(^|/)(__tests__|__mocks__|__snapshots__)/)';

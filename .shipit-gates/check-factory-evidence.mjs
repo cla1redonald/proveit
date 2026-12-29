@@ -19,7 +19,7 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'n
 import { tmpdir } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import { join, resolve } from 'node:path';
-import { TESTED, TEST_RE, isPlainDoc, isProtected, names, readJunit, ruleFor, testCommand } from './factory-rules.mjs';
+import { TESTED, TEST_RE, VERIFIERS, isPlainDoc, isProtected, names, readJunit, ruleFor, testCommand } from './factory-rules.mjs';
 
 const [dir, baseRef, branch] = process.argv.slice(2);
 const git = (...a) => { const r = spawnSync('git', ['-C', dir, '-c', 'core.quotePath=false', ...a], { maxBuffer: 1 << 28 }); return { ok: r.status === 0, out: r.stdout.toString(), err: r.stderr.toString() }; };
@@ -51,8 +51,10 @@ const plain = (p) => typeof p === 'string' && /^[A-Za-z0-9._@()[\]+ /-]+$/.test(
 if (run.run !== id || !sha(run.base) || !Array.isArray(run.threads) || !run.threads.length) fail('run.json does not match this branch.');
 for (const t of run.threads) if (!sha(t.red) || ![...t.files, ...t.tests].every(plain) || !t.tests.length || !Array.isArray(t.proves) || !t.proves.length || !t.proves.every((x) => /^AC\d+$/.test(x?.criterion) && t.tests.includes(x.file))) fail(`run.json: thread ${t.id} is malformed.`);
 // Every criterion a test should prove has to be claimed by one. Below, only claimed criteria are checked.
-if (!Array.isArray(run.criteria) || !run.criteria.length || !run.criteria.every((c) => /^AC\d+$/.test(c?.id) && typeof c.verifier === 'string')) fail('run.json: criteria are missing or malformed.');
+if (!Array.isArray(run.criteria) || !run.criteria.length || !run.criteria.every((c) => /^AC\d+$/.test(c?.id) && VERIFIERS.includes(c.verifier))) fail('run.json: criteria are missing or malformed.');
 const claimed = new Set(run.threads.flatMap((t) => t.proves.map((x) => x.criterion))), untested = run.criteria.filter((c) => TESTED.has(c.verifier) && !claimed.has(c.id)).map((c) => c.id);
+const unknown = [...claimed].filter((x) => !run.criteria.some((c) => c.id === x));
+if (unknown.length) fail(`A test claims to prove ${unknown.join(', ')}, which is not one of the run's criteria.`);
 if (untested.length) fail(`No test claims to prove ${untested.join(', ')}.`);
 if (!git('merge-base', '--is-ancestor', run.base, baseRef).ok) fail('The run did not start from a commit on the base branch.');
 // The commands are the ones on the base branch when the run started. Newer protected paths count too.
@@ -76,9 +78,15 @@ say(`- Scope: ${changed.length} files changed, all in this run's plan${docs.leng
 const blob = (ref, p) => must('ls-tree', '-z', ref, '--', p).split(/\s+/)[2] ?? null;
 for (const t of run.threads) {
   if (!git('merge-base', '--is-ancestor', t.red, 'HEAD').ok) fail(`${t.id}: its red commit is not part of this branch.`);
-  // Tests and nothing else. With code in it too, "fails without the code" would not be what the run below shows.
-  const extra = must('diff', '--name-only', '--no-renames', '-z', `${t.red}^`, t.red).split('\0').filter((p) => p && !t.tests.includes(p));
+  // Tests and nothing else, and none of this thread's code in the commits before it either. With the code already
+  // there, "fails without the code" would not be what the run below shows. A file it shares with another thread may
+  // have been changed by that one first.
+  const between = (from) => must('diff', '--name-only', '--no-renames', '-z', from, t.red).split('\0').filter(Boolean);
+  const extra = between(`${t.red}^`).filter((p) => !t.tests.includes(p));
   if (extra.length) fail(`${t.id}: its red commit changes more than its tests: ${extra.join(', ')}`);
+  const others = new Set(run.threads.filter((x) => x !== t).flatMap((x) => x.files)), known = new Set(run.threads.flatMap((x) => x.tests));
+  const early = between(run.base).filter((p) => !known.has(p) && !others.has(p));
+  if (early.length) fail(`${t.id}: code was changed before its tests were saved: ${early.join(', ')}`);
   for (const p of t.tests) { const then = blob(t.red, p); if (!then || then !== blob('HEAD', p)) fail(`${t.id}: ${p} changed after the tests were frozen.`); }
 }
 say(`- Freeze: ${run.threads.flatMap((t) => t.tests).length} test files are unchanged since before the code was written.`);
@@ -90,7 +98,11 @@ const inDir = (cwd, ...a) => { const r = spawnSync('git', ['-C', cwd, '-c', 'cor
 const sh = (cwd, cmd) => {
   console.log(`$ ${cmd}`);
   const env = { ...process.env, TMPDIR: temp() }; delete env.NODE_TEST_CONTEXT; delete env.GITHUB_STEP_SUMMARY;
-  return spawnSync('bash', ['-c', cmd], { cwd, stdio: 'inherit', timeout: 15 * 60_000, env }).status;
+  // In its own process group, so nothing it leaves running can print after the commands are switched back on. A
+  // process that moves itself out of the group still could: see the note at the top.
+  const r = spawnSync('bash', ['-c', cmd], { cwd, stdio: 'inherit', timeout: 15 * 60_000, killSignal: 'SIGKILL', env, detached: true });
+  try { process.kill(-r.pid, 'SIGKILL'); } catch { /* already gone */ }
+  return r.status;
 };
 const test = (commit, file) => {
   const work = join(temp(), 'work');
