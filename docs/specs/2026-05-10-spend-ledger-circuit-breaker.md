@@ -1,7 +1,8 @@
 # Spec: Spend Ledger + Circuit Breaker (v3.3)
 
 **Date:** 2026-05-10
-**Status:** Implemented in v3.3.0
+**Status:** Implemented in v3.3.0. Updated 2026-12-29 to match the code.
+
 ## 1. Public API — `web/src/lib/spend-ledger.ts`
 
 ```typescript
@@ -20,9 +21,9 @@ async function checkSpend(
   estimatedCost: number
 ): Promise<SpendCheck>;
 
-// Records actual (estimated) spend for a successful call. Increments
-// both global and per-IP counters in Upstash with a 48h expiry.
-// Errors are swallowed (log + continue) — best-effort.
+// Records what a call cost. Increments both global and per-IP counters
+// in Upstash with a 48h expiry. On an error it logs, keeps the amount in
+// memory, and saves it with the next write that works.
 async function recordSpend(ip: string, actualCost: number): Promise<void>;
 
 // Test-only. Clears in-memory fallback and the cached Redis client.
@@ -44,7 +45,7 @@ interface SpendCheck {
 
 | Endpoint | Phase | Cost |
 |----------|-------|------|
-| `/api/fast` | n/a | $0.10 |
+| `/api/fast` | n/a | $0.15 (up to 6 web searches) |
 | `/api/chat` | `brain_dump` | $0.10 (web_search at max_uses: 3 for Phase 0) |
 | `/api/chat` | `research` | $0.50 (up to 12 web searches) |
 | `/api/chat` | `discovery` / `findings` / `complete` | $0.05 (no tools) |
@@ -54,7 +55,7 @@ interface SpendCheck {
 - Global daily counter: `proveit:spend:YYYY-MM-DD` (UTC)
 - Per-IP daily counter: `proveit:spend:YYYY-MM-DD:ip:<ip>`
 
-`INCRBYFLOAT` on each `recordSpend`. `EXPIRE` set to 48 hours on first creation so old days auto-clean.
+`INCRBYFLOAT` on each `recordSpend`. `EXPIRE` is set to 48 hours after each write so old days auto-clean.
 
 ## 4. Environment variables
 
@@ -65,7 +66,7 @@ interface SpendCheck {
 | `UPSTASH_REDIS_REST_URL` | — | Required for production (shared with rate-limit.ts) |
 | `UPSTASH_REDIS_REST_TOKEN` | — | Same |
 
-Read at call time, not module load time, so changes take effect without redeploy.
+Read at call time, not module load time. On Vercel a changed value still needs a new deployment.
 
 ## 5. Route integration contract
 
@@ -76,7 +77,9 @@ Both `/api/fast` and `/api/chat` follow the same pattern:
 3. **Spend ledger check** — `estimateCost(...)` then `checkSpend(ip, cost)`. If `!allowed`, return 503 with friendly JSON body containing `error` and `reason`, `Retry-After` header set to seconds until next UTC midnight (minimum 60s).
 4. Parse + zod-validate the body. Return 400 on validation failure.
 5. Build system prompt, build tools array, build stream.
-6. **On successful stream completion** (after `done` event, before `controller.close()`), call `recordSpend(ip, cost)`. Increments only on success — failed Anthropic calls don't count.
+6. **However the stream ends** (before `controller.close()`), call `recordSpend(ip, costToRecord(cost, estimate))`. Responses that finished count at their real cost. One that was cut off (visitor left, timeout, dropped connection) counts as the estimate, or as what it had visibly used if that is more, because Anthropic bills it. A call that Anthropic refused to start counts as nothing. `after()` keeps the function running until the write is done.
+
+One request is bounded across all of its turns: `max_tokens` is shared out between them, `max_uses` is counted over the whole paused turn by Anthropic, and no new turn starts once the request has spent what was left under either ceiling.
 
 `/api/chat` differs only in *when* the spend check happens — after parsing, because the cost depends on `phase` which is in the body. `/api/fast` checks before parsing because the cost is constant.
 
@@ -109,8 +112,9 @@ Clients can branch on `reason` if they want to display different messaging or au
 
 | Scenario | Behaviour |
 |----------|-----------|
-| Upstash unreachable during `checkSpend` | Catch, log, check the in-memory count (changed 2026-12-27; it used to fail open, which switched the ceilings off) |
-| Upstash unreachable during `recordSpend` | Catch, log, count in memory (changed 2026-12-27) |
+| Upstash unreachable during `checkSpend` | Catch, log, check the last known totals plus unsaved spend (changed 2026-12-27; it used to fail open, which switched the ceilings off) |
+| Upstash unreachable during `recordSpend` | Catch, log, count in memory on top of the stored total, and save it with the next write that works (changed 2026-12-29) |
+| Stored total is behind what this instance has seen | The higher figure is used, so a read never lowers the count |
 | Env vars not set | Use defaults ($5 / $1) |
 | Env vars non-numeric or negative | Use defaults |
 | Local dev (no Upstash configured) | In-memory fallback `Map<string, number>` — per-instance, not shared. Documented as dev-only. |
@@ -128,6 +132,10 @@ Unit (`tests/unit/spend-ledger.test.ts` — 15 tests):
 - `checkSpend` falls back to defaults when env missing or invalid
 - `recordSpend` increments counters; subsequent `checkSpend` reflects increment
 - `resetSpendStores` clears in-memory state
+
+Failures (`tests/unit/upstash-failure.test.ts`): Upstash down, writes failing while reads work, and stored totals that are behind.
+
+Calls that are cut off or paused (`tests/integration/spend-limits.test.ts`).
 
 Integration (`tests/integration/api-{fast,chat}-edge-cases.test.ts` — 4 + 4 tests):
 - Returns 503 with `reason: "global_cap"` when global ceiling breached
