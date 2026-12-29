@@ -81,17 +81,20 @@ export const spread = (list, max) => (list.length <= max ? list : Array.from({ l
 export function measure(repo, plan, log = () => {}) {
   const end = Date.now() + plan.seconds * 1000;
   const env = { ...process.env, CI: '1' }; delete env.NODE_TEST_CONTEXT; delete env.GITHUB_STEP_SUMMARY; delete env.GITHUB_OUTPUT; delete env.GITHUB_ENV;
-  const runTests = (tests, timeout) => tests.map((t) => {
+  // `ms` is for all of these tests together, and never runs past the end.
+  const runTests = (tests, ms) => { const stop = Math.min(Date.now() + ms, end); return tests.map((t) => {
     rmSync(plan.junit, { force: true });
+    const timeout = stop - Date.now(); if (timeout <= 0) return { late: true, cases: [] };
     // Its own process group, so a change that makes an endless loop does not leave the test runner behind.
     const r = spawnSync('bash', ['-c', t.command], { cwd: repo, timeout, killSignal: 'SIGKILL', env, stdio: 'ignore', detached: true });
     try { process.kill(-r.pid, 'SIGKILL'); } catch { /* already gone */ }
     return { late: r.error?.code === 'ETIMEDOUT', cases: existsSync(plan.junit) ? readJunit(readFileSync(plan.junit, 'utf8'), t.file).filter((c) => c.name) : [] };
-  });
+  }); };
   const passed = (rs) => rs.flatMap((r, i) => r.cases.filter((c) => c.state === 'passed').map((c) => `${i} ${c.name}`));
   const out = { caught: 0, survived: [], invalid: 0, done: 0, notes: [] }, jobs = [];
   for (const g of plan.groups) {
-    const t0 = Date.now(), base = passed(runTests(g.tests, 120_000)), took = Date.now() - t0;
+    const t0 = Date.now(), first = runTests(g.tests, 120_000 * g.tests.length), base = passed(first), took = Date.now() - t0;
+    if (first.some((r) => r.late)) { out.notes.push(`${g.id}: its tests did not finish in the time allowed, so nothing was measured.`); continue; }
     if (!base.length) { out.notes.push(`${g.id}: its tests did not pass before any change, so nothing was measured.`); continue; }
     for (const [file, lines] of Object.entries(g.files)) if (MUTABLE.test(file)) for (const s of sites(readFileSync(join(repo, file), 'utf8'), lines)) jobs.push({ ...s, file, g, base, timeout: took * 3 + 5000 });
   }
@@ -114,6 +117,13 @@ export function measure(repo, plan, log = () => {}) {
   return out;
 }
 
+export function summary(r) {
+  const missed = r.planned - r.done, of = r.sites > r.planned ? ` (${r.planned} chosen out of ${r.sites} possible)` : '';
+  if (r.tested) return `${r.caught} of ${r.tested} small breaking changes were caught by the tests${r.invalid ? `, ${r.invalid} would not load` : ''}${missed ? `, ${missed} not reached in time` : ''}${of}.`;
+  const why = [...r.notes, r.invalid && `${r.invalid} small changes were tried and none would load.`, missed && `${missed} small changes were not reached in time.`].filter(Boolean);
+  return `Nothing was measured. ${why.join(' ') || 'The change has no code this can alter.'}`;
+}
+
 const oneLine = (x) => String(x).replace(/[\r\n|`<>@]+/g, ' ').trim().slice(0, 80);
 function main([dir, baseRef, branch]) {
   const lines = [], scratch = mkdtempSync(join(tmpdir(), 'factory-mutate-'));
@@ -128,7 +138,7 @@ function main([dir, baseRef, branch]) {
     const added = (file) => [...git('diff', '-U0', '--no-renames', '--no-ext-diff', from, 'HEAD', '--', file).matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)].flatMap((m) => Array.from({ length: Number(m[2] ?? 1) }, (_, i) => Number(m[1]) + i));
     const groups = run.threads.map((t) => ({ id: t.id, files: Object.fromEntries(t.files.filter((f) => MUTABLE.test(f) && existsSync(join(work, f))).map((f) => [f, added(f)])), tests: t.tests.map((file) => ({ file, command: testCommand(config, [file], junit) })) }));
     const r = measure(work, { ...LIMIT, junit, groups }, (x) => console.log(x));
-    const text = r.tested ? `${r.caught} of ${r.tested} small breaking changes were caught by the tests${r.invalid ? `, ${r.invalid} would not load` : ''}${r.planned - r.done ? `, ${r.planned - r.done} not reached in time` : ''}${r.sites > r.planned ? ` (${r.planned} tried out of ${r.sites} possible)` : ''}.` : `Nothing was measured. ${r.notes.join(' ') || 'The change has no code this can alter.'}`;
+    const text = summary(r);
     say(text); if (r.tested) r.notes.forEach(say);
     if (r.survived.length) { say(''); say('Not noticed. Some make no difference to behaviour, so read them before adding a test:'); say(''); }
     for (const x of r.survived.slice(0, 30)) say(`- ${oneLine(x.file)}:${x.line} \`${oneLine(x.from)}\` changed to \`${oneLine(x.to)}\``);
