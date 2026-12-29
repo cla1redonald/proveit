@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "install": "npm ci --ignore-scripts --prefix web",
+  "test_files": [
+    {
+      "match": "^web/",
+      "command": "web/node_modules/.bin/vitest run --root web --reporter=default --reporter=junit --outputFile.junit={junit} {files}"
+    },
+    {
+      "match": "^scripts/",
+      "command": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination={junit} {files}"
+    }
+  ],
+  "checks": {
+    "lint": "npm run lint --prefix web",
+    "typecheck": "web/node_modules/.bin/tsc --noEmit -p web",
+    "test": "npm run test:run --prefix web",
+    "test-scripts": "node --test scripts/*.test.mjs"
+  },
+  "run": {
+    "build": "ANTHROPIC_API_KEY=factory-check-only NEXT_TELEMETRY_DISABLED=1 npm run build --prefix web",
+    "start": "ANTHROPIC_API_KEY=factory-check-only NEXT_TELEMETRY_DISABLED=1 npm run start --prefix web -- -H 127.0.0.1 -p 4394",
+    "url": "http://127.0.0.1:4394",
+    "open": "/",
+    "expect": "PRODUCT VALIDATION TOOL",
+    "not_covered": "every answer from Claude (Fast Check and Full Validation), the waitlist, emails and analytics",
+    "notes": "There is no Claude key, database or outside network here. The pages draw and their forms can be filled in, but sending an idea ends in an error, which is not a fault in the change. An analytics choice covers the bottom of every page until you press Not now."
+  },
+  "docs_re": "^(README\\.md|docs/|web/README\\.md)",
+  "protected": [
+    "^commands/",
+    "^workflows/",
+    "^tests/",
+    "^scripts/(check-docs-sync\\.sh|openai-review\\.mjs|smoke-api\\.sh)$",
+    "^web/scripts/",
+    "^web/supabase/migrations/",
+    "^web/tests/setup\\.ts$",
+    "^web/next\\.config\\.[a-z]+$",
+    "^setup\\.sh$"
+  ]
+}
