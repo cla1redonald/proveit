@@ -19,7 +19,7 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'n
 import { tmpdir } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import { join, resolve } from 'node:path';
-import { isPlainDoc, isProtected, names, readJunit, ruleFor, testCommand } from './factory-rules.mjs';
+import { TEST_RE, isPlainDoc, isProtected, names, readJunit, ruleFor, testCommand } from './factory-rules.mjs';
 
 const [dir, baseRef, branch] = process.argv.slice(2);
 const git = (...a) => { const r = spawnSync('git', ['-C', dir, '-c', 'core.quotePath=false', ...a], { maxBuffer: 1 << 28 }); return { ok: r.status === 0, out: r.stdout.toString(), err: r.stderr.toString() }; };
@@ -54,6 +54,8 @@ if (!git('merge-base', '--is-ancestor', run.base, baseRef).ok) fail('The run did
 // The commands are the ones on the base branch when the run started. Newer protected paths count too.
 const config = json(run.base, 'factory.config.json');
 const guards = [config, json(baseRef, 'factory.config.json')];
+// A test listed as code would skip the freeze below. The line refuses such a plan; this does not take its word for it.
+for (const t of run.threads) for (const p of t.files) if (guards.some((c) => new RegExp(c.test_re ?? TEST_RE).test(p))) fail(`${t.id}: ${p} is a test, but the plan lists it as code.`);
 
 // 1. Scope. Compared with where the base branch and this one last met, so merging main in stays clean.
 const docs = run.docs ?? [];

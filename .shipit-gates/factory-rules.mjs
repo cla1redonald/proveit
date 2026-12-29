@@ -4,11 +4,11 @@
 // Paths no thread may name and no patch may touch, in any repo. Matched case-insensitively, because
 // macOS and Windows checkouts are.
 export const PROTECTED = [
-  /^\.github\//, /^\.shipit-gates\//, /^\.claude(-plugin)?\//, /^\.factory\//, /^\.vscode\//, /^\.husky\//,
+  /^\.github\//, /^\.shipit-gates\//, /(^|\/)\.claude(-plugin)?\//, /^\.factory\//, /(^|\/)\.vscode\//, /(^|\/)\.husky\//,
   /(^|\/)\.git(\/|$)/, /(^|\/)\.git(attributes|modules|ignore)$/, /(^|\/)\.(npmrc|yarnrc(\.yml)?|nvmrc|mcp\.json)$/,
-  /(^|\/)(claude|agents|gemini|skill|mandatory)(\.local)?\.md$/, /^\.cursor\//, /(^|\/)\.cursorrules$/, /^(hooks|agents|gates)\//, /(^|\/)codeowners$/,
+  /(^|\/)(claude|agents|gemini|skill|mandatory)(\.local)?\.md$/, /(^|\/)\.cursor\//, /(^|\/)\.cursorrules$/, /^(hooks|agents|gates)\//, /(^|\/)codeowners$/,
   /(^|\/)\.env(\.|$)/, /(^|\/)(package|package-lock|npm-shrinkwrap)\.json$/, /(^|\/)(yarn|pnpm-lock|bun)\.(lock|lockb|yaml)$/,
-  /(^|\/)(vitest|vite|jest|playwright|eslint|babel|postcss|tailwind)[^/]*\.(config|setup|workspace)\.[a-z]+$/,
+  /(^|\/)(next|vitest|vite|jest|playwright|eslint|babel|postcss|tailwind)[^/]*\.(config|setup|workspace)\.[a-z]+$/,
   /(^|\/)(tsconfig[^/]*\.json|vercel\.(json|ts)|factory\.config\.json|makefile|dockerfile)$/,
 ].map((re) => new RegExp(re.source, 'i'));
 export const isProtected = (path, config) =>

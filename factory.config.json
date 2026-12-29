@@ -35,6 +35,7 @@
     "^web/scripts/",
     "^web/supabase/migrations/",
     "^web/tests/setup\\.ts$",
-    "^web/next\\.config\\.ts$"
+    "^web/next\\.config\\.[a-z]+$",
+    "^setup\\.sh$"
   ]
 }
