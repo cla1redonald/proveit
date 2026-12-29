@@ -98,6 +98,15 @@ Research phases are delegated to Sonnet subagents for speed.
 
 It replaced a version that used GitHub Models, which GitHub retired. That one posted blank reviews and stayed green.
 
+## The ShipIt factory
+
+The ShipIt factory (a private repo) can build a change here from an approved spec and open the pull request. Only Claire can start one. `factory.config.json` tells it how to install, test and start the app, and which files it may never touch: the prompts in `agents/` and `commands/`, the workflows, the gate scripts, the database migrations and `web/next.config.ts`, which sets the security headers.
+
+- **Its branches start with `factory/`.** `.github/workflows/factory-evidence.yml` checks them: the change stayed inside its plan, and its tests fail without the change and pass with it. On any other branch that check passes at once.
+- **Each run leaves its spec in `.factory/<run>/`, and this repo is public.** Keep client names and unannounced plans out of a spec for this repo.
+- **The evidence check reads its script and `factory.config.json` from `main`,** so a change to either takes effect after merge.
+- **The start check only proves that the pages draw.** There is no Claude key in it, so nothing that needs an answer from Claude is tried.
+
 ## Security
 
 This project commits NO Bash permission allows in `.claude/settings.json`. All Bash commands require explicit user approval. This is intentional — anyone who clones this repo should review and approve commands individually.
