@@ -56,6 +56,24 @@ export class ResponseCollector {
     }
   }
 
+  /**
+   * What an unfinished response has used at the least. Claude only reports output and
+   * searches at the end, so until then they are worked out from what has arrived.
+   */
+  usageSoFar(): CallUsage {
+    let chars = 0;
+    let searches = 0;
+    this.blocks.forEach((b, i) => {
+      chars += String(b.text ?? "").length + String(b.thinking ?? "").length + this.json[i].length;
+      if (b.type === "server_tool_use" && b.name === "web_search") searches++;
+    });
+    return {
+      inputTokens: this.usage.inputTokens,
+      outputTokens: Math.max(this.usage.outputTokens, Math.ceil(chars / 3)),
+      webSearches: Math.max(this.usage.webSearches, searches),
+    };
+  }
+
   /** The response as message content. The API refuses empty text blocks, so they are left out. */
   content(): Anthropic.ContentBlockParam[] {
     return this.blocks.filter((b) => b && !(b.type === "text" && !b.text)) as unknown as Anthropic.ContentBlockParam[];

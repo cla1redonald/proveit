@@ -419,12 +419,14 @@ data: {"type":"done"}
 
 **Web search tool activation:**
 
-The web search tool is included in the tools array only when `phase === "research"`. For all other phases, `tools` is omitted from the Anthropic request entirely — web search does not run during conversation phases.
+The web search tool is sent in the research phase (up to 12 searches) and in brain dump (up to 3, to read links the user pastes). For all other phases, `tools` is omitted from the Anthropic request. The search limit and `max_tokens` cover the whole request, including any turns where Claude pauses and carries on.
 
 ```typescript
 const tools = phase === "research"
   ? [{ type: "web_search_20250305", name: "web_search", max_uses: 12 }]
-  : undefined;
+  : phase === "brain_dump"
+    ? [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }]
+    : undefined;
 ```
 
 **Context truncation:**

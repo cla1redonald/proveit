@@ -1,11 +1,11 @@
 import "server-only";
-import { NextRequest } from "next/server";
+import { after, NextRequest } from "next/server";
 import { z } from "zod";
 import { buildChatSystemPrompt } from "@/lib/prompts";
 import { checkRateLimit, getClientIp, RATE_LIMITS } from "@/lib/rate-limit";
 import { SITE_MODEL } from "@/lib/models";
 import { checkSpend, estimateCost, recordSpend } from "@/lib/spend-ledger";
-import { UnfinishedError, streamClaude, type StreamCost } from "@/lib/stream-claude";
+import { UnfinishedError, costToRecord, streamClaude, type StreamCost } from "@/lib/stream-claude";
 import { captureServerException } from "@/lib/posthog-server";
 
 export const runtime = "nodejs";
@@ -164,6 +164,12 @@ export async function POST(req: NextRequest) {
 
   const encoder = new TextEncoder();
 
+  // If the visitor leaves, the response is over before the cost is saved. Without this
+  // the server may stop the function first.
+  let spendSaved = () => {};
+  const saving = new Promise<void>((resolve) => { spendSaved = resolve; });
+  after(() => saving);
+
   // Application-level timeout, inside Vercel's 300s limit. Research runs up to
   // 12 searches and needs minutes; everything else should answer well within 90s.
   let visitorLeft = false;
@@ -180,7 +186,7 @@ export async function POST(req: NextRequest) {
       abortController.abort();
     },
     async start(controller) {
-      const cost: StreamCost = { spent: 0, unfinished: false };
+      const cost: StreamCost = { spent: 0, unfinished: false, unfinishedSoFar: 0 };
 
       try {
         await streamClaude({
@@ -196,6 +202,10 @@ export async function POST(req: NextRequest) {
           signal: abortController.signal,
           send: (chunk) => controller.enqueue(encoder.encode(chunk)),
           cost,
+          budgetUsd: Math.min(
+            spend.globalCeilingUsd - spend.globalSpendUsd,
+            spend.ipCeilingUsd - spend.ipSpendUsd
+          ),
         });
 
         // Emit done event
@@ -268,8 +278,9 @@ export async function POST(req: NextRequest) {
       } finally {
         clearTimeout(timeoutId);
         // Before close, and for failed and stopped calls too: those are billed.
-        const total = cost.spent + (cost.unfinished ? chatCost : 0);
+        const total = costToRecord(cost, chatCost);
         if (total > 0) await recordSpend(ip, total);
+        spendSaved();
         try {
           controller.close();
         } catch {

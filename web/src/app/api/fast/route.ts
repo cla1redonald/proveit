@@ -1,11 +1,11 @@
 import "server-only";
-import { NextRequest } from "next/server";
+import { after, NextRequest } from "next/server";
 import { z } from "zod";
 import { SITE_MODEL } from "@/lib/models";
 import { buildFastCheckPrompt } from "@/lib/prompts";
 import { checkRateLimit, getClientIp, RATE_LIMITS } from "@/lib/rate-limit";
 import { checkSpend, estimateCost, recordSpend } from "@/lib/spend-ledger";
-import { UnfinishedError, streamClaude, type StreamCost } from "@/lib/stream-claude";
+import { UnfinishedError, costToRecord, streamClaude, type StreamCost } from "@/lib/stream-claude";
 import { captureServerException } from "@/lib/posthog-server";
 
 export const runtime = "nodejs";
@@ -95,6 +95,12 @@ export async function POST(req: NextRequest) {
   const { idea } = parsed.data;
   const encoder = new TextEncoder();
 
+  // If the visitor leaves, the response is over before the cost is saved. Without this
+  // the server may stop the function first.
+  let spendSaved = () => {};
+  const saving = new Promise<void>((resolve) => { spendSaved = resolve; });
+  after(() => saving);
+
   let visitorLeft = false;
   const abortController = new AbortController();
 
@@ -107,7 +113,7 @@ export async function POST(req: NextRequest) {
     async start(controller) {
       // Inside Vercel's 300s limit: several searches, then the three verdicts.
       const timeoutId = setTimeout(() => abortController.abort(), 200_000);
-      const cost: StreamCost = { spent: 0, unfinished: false };
+      const cost: StreamCost = { spent: 0, unfinished: false, unfinishedSoFar: 0 };
 
       try {
         await streamClaude({
@@ -122,6 +128,10 @@ export async function POST(req: NextRequest) {
           signal: abortController.signal,
           send: (chunk) => controller.enqueue(encoder.encode(chunk)),
           cost,
+          budgetUsd: Math.min(
+            spend.globalCeilingUsd - spend.globalSpendUsd,
+            spend.ipCeilingUsd - spend.ipSpendUsd
+          ),
         });
 
         // Emit done event for consistency with /api/chat streaming protocol
@@ -182,8 +192,9 @@ export async function POST(req: NextRequest) {
       } finally {
         clearTimeout(timeoutId);
         // Before close, and for failed calls too: those are billed.
-        const total = cost.spent + (cost.unfinished ? fastCost : 0);
+        const total = costToRecord(cost, fastCost);
         if (total > 0) await recordSpend(ip, total);
+        spendSaved();
         try {
           controller.close();
         } catch {

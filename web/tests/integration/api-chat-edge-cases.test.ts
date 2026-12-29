@@ -241,6 +241,7 @@ describe("POST /api/chat — edge cases", () => {
         type: "content_block_delta",
         delta: { type: "text_delta", text: "Hello." },
       },
+      { type: "message_delta", delta: { stop_reason: "end_turn" } },
     ]);
     vi.mocked(anthropic.messages.create).mockResolvedValue(mockStream as never);
     const req = makeRequest(validPayload);

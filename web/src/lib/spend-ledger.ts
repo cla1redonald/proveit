@@ -17,13 +17,16 @@ import "server-only";
  * Design choices:
  *   - Estimate-per-call cost (Anthropic doesn't surface dollar cost in the
  *     response). Constants below; tune if real usage drifts.
- *   - Check-then-record: check before processing, increment after success.
- *     Failed Anthropic calls don't count.
+ *   - Check-then-record: check before processing, increment afterwards. A call
+ *     that was cut off counts too, because it is billed. One that Anthropic
+ *     refused to start does not.
  *   - Soft caps: bursty concurrent requests can both pass the check and
  *     both increment, briefly overshooting. Acceptable — the ceilings are
  *     blast-radius caps, not transactional hard limits.
  *   - On Upstash errors, count in memory: the site keeps working and the
  *     ceilings still hold on each instance. Same posture as rate-limit.ts.
+ *     Spend that could not be saved goes along with the next write, and a
+ *     stored total never replaces it or lowers the count.
  */
 
 import { Redis } from "@upstash/redis";
@@ -50,9 +53,27 @@ function getRedis(): Redis | null {
   return _redis;
 }
 
-// ─── In-memory fallback (dev, tests, and when Upstash fails) ───────────────────────────────────
+// ─── What this instance knows (all there is in dev and tests) ─────────────────
 
-const memoryStore = new Map<string, number>();
+/** Highest total seen in Upstash, per key. A read can be behind, so this never goes down. */
+const savedTotals = new Map<string, number>();
+/** Spend from this instance that Upstash has not confirmed, per key. Counted on top of the total. */
+const unsaved = new Map<string, number>();
+/** The part of `unsaved` whose write failed. The next write takes it along. */
+const toResend = new Map<string, number>();
+
+function add(map: Map<string, number>, key: string, amount: number): void {
+  map.set(key, (map.get(key) ?? 0) + amount);
+}
+
+function sawTotal(key: string, raw: unknown): void {
+  const total = Number(raw ?? 0);
+  if (total > (savedTotals.get(key) ?? 0)) savedTotals.set(key, total);
+}
+
+function spendFor(key: string): number {
+  return (savedTotals.get(key) ?? 0) + (unsaved.get(key) ?? 0);
+}
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
@@ -97,7 +118,8 @@ export interface SpendCheck {
  * either the global or per-IP daily counter over its ceiling. Does NOT
  * record — call recordSpend after a successful response.
  *
- * On Upstash error: checks what this instance has counted in memory.
+ * On Upstash error: checks the last known totals plus what this instance has
+ * spent since.
  */
 export async function checkSpend(
   ip: string,
@@ -111,8 +133,6 @@ export async function checkSpend(
   const ipKey = `proveit:spend:${dateKey}:ip:${ip}`;
 
   const redis = getRedis();
-  let globalSpendUsd = 0;
-  let ipSpendUsd = 0;
 
   try {
     if (redis) {
@@ -120,21 +140,15 @@ export async function checkSpend(
         redis.get<string | number | null>(globalKey),
         redis.get<string | number | null>(ipKey),
       ]);
-      globalSpendUsd = parseFloat(String(globalRaw ?? 0)) || 0;
-      ipSpendUsd = parseFloat(String(ipRaw ?? 0)) || 0;
-      // If Upstash fails later, count on from the last known totals, not from zero
-      memoryStore.set(globalKey, globalSpendUsd);
-      memoryStore.set(ipKey, ipSpendUsd);
-    } else {
-      globalSpendUsd = memoryStore.get(globalKey) ?? 0;
-      ipSpendUsd = memoryStore.get(ipKey) ?? 0;
+      sawTotal(globalKey, globalRaw);
+      sawTotal(ipKey, ipRaw);
     }
   } catch (err) {
     // Not zero: that would switch the ceilings off for as long as Upstash is down
     console.error("[spend-ledger] checkSpend Upstash error, using memory:", err);
-    globalSpendUsd = memoryStore.get(globalKey) ?? 0;
-    ipSpendUsd = memoryStore.get(ipKey) ?? 0;
   }
+  const globalSpendUsd = spendFor(globalKey);
+  const ipSpendUsd = spendFor(ipKey);
 
   if (globalSpendUsd + estimatedCost > globalCeilingUsd) {
     return {
@@ -167,31 +181,43 @@ export async function checkSpend(
 }
 
 /**
- * Record actual (estimated) spend for a successful call. Increments both
- * the global and per-IP counters and sets a 48h expiry on first creation
- * so old days auto-clean.
+ * Record what a call cost. Increments both the global and per-IP counters
+ * and sets a 48h expiry so old days auto-clean.
  *
- * On Upstash error: logs, and counts in memory so checkSpend still sees it.
+ * On Upstash error: logs, and keeps the amount in memory, so checkSpend still
+ * sees it and the next write saves it.
  */
 export async function recordSpend(ip: string, actualCost: number): Promise<void> {
   const dateKey = todayKey();
   const globalKey = `proveit:spend:${dateKey}`;
   const ipKey = `proveit:spend:${dateKey}:ip:${ip}`;
 
+  await Promise.all([addSpend(globalKey, actualCost), addSpend(ipKey, actualCost)]);
+}
+
+async function addSpend(key: string, cost: number): Promise<void> {
+  add(unsaved, key, cost); // before the write, so a check meanwhile sees it
   const redis = getRedis();
+  if (!redis) return;
+
+  const amount = cost + (toResend.get(key) ?? 0);
+  toResend.delete(key);
   try {
-    if (redis) {
-      await Promise.all([
-        redis.incrbyfloat(globalKey, actualCost).then(() => redis.expire(globalKey, 48 * 3600)),
-        redis.incrbyfloat(ipKey, actualCost).then(() => redis.expire(ipKey, 48 * 3600)),
-      ]);
-      return;
-    }
+    const total = Number(await redis.incrbyfloat(key, amount));
+    if (!Number.isFinite(total)) throw new Error("Upstash did not return a total");
+    add(unsaved, key, -amount);
+    sawTotal(key, total);
   } catch (err) {
     console.error("[spend-ledger] recordSpend Upstash error, using memory:", err);
+    add(toResend, key, amount);
+    return;
   }
-  memoryStore.set(globalKey, (memoryStore.get(globalKey) ?? 0) + actualCost);
-  memoryStore.set(ipKey, (memoryStore.get(ipKey) ?? 0) + actualCost);
+  try {
+    await redis.expire(key, 48 * 3600);
+  } catch (err) {
+    // The spend is saved. Only the clean-up date is missing, and the next write sets it.
+    console.error("[spend-ledger] could not set expiry:", err);
+  }
 }
 
 /**
@@ -200,7 +226,9 @@ export async function recordSpend(ip: string, actualCost: number): Promise<void>
  * in-memory fallback; data already in Upstash persists.
  */
 export function resetSpendStores(): void {
-  memoryStore.clear();
+  savedTotals.clear();
+  unsaved.clear();
+  toResend.clear();
   _redis = undefined;
 }
 
