@@ -1,0 +1,63 @@
+name: Factory evidence
+
+# For pull requests opened by the ShipIt factory (factory/* branches): checks that the change stayed inside
+# the run's plan, that the tests were committed before the code, and that they fail without it and pass with it.
+# Any other branch passes at once, so this can be a required check. No LLM, no secrets.
+# The checker comes from the BASE branch, so merge this file, the gate scripts and factory.config.json first,
+# and make the check required after that.
+
+on:
+  pull_request:
+
+permissions: {}   # nothing by default; each job asks for what it needs (factory design R2)
+
+jobs:
+  factory-evidence:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the evidence
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          case "$BRANCH" in factory/*) ;; *) echo "Not a factory branch: nothing to check."; exit 0 ;; esac
+          node base/.shipit-gates/check-factory-evidence.mjs head "$BASE_SHA" "$BRANCH"
+
+  # For information only: how many small breaking changes the run's tests notice. Never make this a required check.
+  factory-mutation:
+    permissions:
+      contents: read
+    if: startsWith(github.head_ref, 'factory/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Try small breaking changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BRANCH: ${{ github.head_ref }}
+        run: node base/.shipit-gates/factory-mutate.mjs head "$BASE_SHA" "$BRANCH"

@@ -1,0 +1,3 @@
+# Every change needs Claire's review before it merges to main, once the main ruleset asks for a code owner's
+# approval. Pull requests from the ShipIt factory are opened by its GitHub App, so this is how they reach her.
+* @cla1redonald
