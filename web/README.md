@@ -32,13 +32,29 @@ The session persists in localStorage so you can close the tab and resume later f
 
 ---
 
+## Shared score cards
+
+Two addresses show the three scores of a Full Validation. Both take the same details in the query string: `d`, `v` and `f` (Desirability, Viability and Feasibility, each from 1 to 10 with at most one decimal place) and an optional `name` for the idea.
+
+```
+/share?d=7&v=5.5&f=6&name=Copper%20Desk             the public page
+/api/share-card?d=7&v=5.5&f=6&name=Copper%20Desk    the picture (1200 × 630 PNG)
+```
+
+The page shows the picture and offers it as the link preview, so LinkedIn and X show the card. Nothing is stored: the address holds everything, so anyone can edit it, and the page says the scores are not verified. A missing, repeated or invalid score gives "not found" on the page and a 400 from the picture.
+
+A name keeps Latin letters, numbers and common punctuation, up to 60 characters. Everything else is removed, because the image tool would fetch fonts or emoji from other companies' servers to draw it. Browser analytics cuts both addresses at the `?`, and so do server error reports. PostHog session replay is off for the whole site, because it would record the name from the share page.
+
+---
+
 ## Tech stack
 
 - **Next.js 16** (App Router) on **React 19**, TypeScript end-to-end
 - **Anthropic SDK** server-side only — `server-only` import guard prevents accidental bundling to the client
 - **Roami Design System** — vendored Deep Tay palette and Playfair Display / system-ui / Fira Code typography
 - **Tailwind CSS v4**
-- **Zod** for input validation in route handlers
+- **Zod** for input validation in the POST route handlers
+- **next/og**, part of Next.js, to draw the score card
 - **Upstash Redis** for distributed rate limiting (with an in-memory fallback for local dev only)
 - **Vitest** + React Testing Library — 230 tests across unit + integration
 - **Vercel** for hosting; Node.js runtime on the route handlers (Edge would break the Anthropic SDK)
@@ -144,7 +160,7 @@ The `web/vercel.json` declares the build/install commands. Route handlers run in
 
 ### Runtime smoke gate
 
-After every Vercel deploy (preview and production), `.github/workflows/runtime-smoke.yml` checks the deployed URL. The checks are set in `.shipit-gates/smoke.conf`: `GET /` and `GET /api/waitlist` must not return a 5xx or time out, and the page must render a `main` element in a real browser (Playwright). Every `/api` route is POST only, so these GETs never trigger an LLM call. They never reach the rate limiter either, so `scripts/smoke-api.sh` also sends an empty POST to `/api/fast` and `/api/chat` and expects a 400: that goes through the limiter and is refused before Claude is called, so it is free. The gate scripts are ShipIt V4 gates v4.1.0 (see `.shipit-gates/.version`).
+After every Vercel deploy (preview and production), `.github/workflows/runtime-smoke.yml` checks the deployed URL. The checks are set in `.shipit-gates/smoke.conf`: `GET /` and `GET /api/waitlist` must not return a 5xx or time out, and the page must render a `main` element in a real browser (Playwright). The `/api` routes that call Claude are POST only (`GET /api/share-card` only draws a picture), so these GETs never trigger an LLM call. They never reach the rate limiter either, so `scripts/smoke-api.sh` also sends an empty POST to `/api/fast` and `/api/chat` and expects a 400: that goes through the limiter and is refused before Claude is called, so it is free. The gate scripts are ShipIt V4 gates v4.1.0 (see `.shipit-gates/.version`).
 
 Three things to know:
 
@@ -169,9 +185,11 @@ web/
 │   │   ├── fonts/                # Font files (latin subset) + their OFL licences
 │   │   ├── fast/                 # /fast — Fast Check
 │   │   ├── validate/             # /validate — Full Validation
+│   │   ├── share/                # /share — public page for a shared score card
 │   │   └── api/
 │   │       ├── fast/             # POST /api/fast — single-shot
-│   │       └── chat/             # POST /api/chat — streaming conversation
+│   │       ├── chat/             # POST /api/chat — streaming conversation
+│   │       └── share-card/       # GET /api/share-card — the score card picture
 │   ├── components/
 │   │   ├── home/ResumeSessionBanner.tsx     # Reads localStorage, offers resume
 │   │   ├── fast/                            # FastPageContent + FastInput + FastStream
@@ -181,6 +199,7 @@ web/
 │   │                                        # + ChatInput + PhaseIndicator
 │   │                                        # + SearchingIndicator + ScorePanel
 │   │                                        # + DownloadButton + FullBundlePointer
+│   │                                        # + ShareScore
 │   ├── hooks/                               # useStream + useSession
 │   ├── lib/
 │   │   ├── anthropic.ts          # Anthropic client (server-only guard)
@@ -189,6 +208,8 @@ web/
 │   │   ├── streaming.ts          # Line-based stream parser
 │   │   ├── markdown.ts           # discovery.md generator for download
 │   │   ├── session.ts            # localStorage CRUD
+│   │   ├── share.ts              # Share details in the address, name tidying
+│   │   ├── share-card.tsx        # Draws the score card picture
 │   │   └── utils.ts              # getRelativeTime
 │   ├── middleware.ts             # Origin guard for /api/*
 │   └── types/index.ts            # All shared TypeScript interfaces
@@ -225,7 +246,7 @@ Ceilings come from env (`DAILY_SPEND_CEILING_USD` default $5, `PER_IP_DAILY_CEIL
 
 **Fonts are kept in the repo.** Playfair Display and Fira Code load through `next/font/local` from `src/app/fonts/`, so a build makes no request to Google Fonts. The files are the variable latin subsets that Google Fonts serves, under the SIL Open Font License (`*-OFL.txt`, next to the files). Characters outside the latin subset use the fallback fonts. Use the fonts through `--font-display` and `--font-mono`: `next/font/local` renames the families, so a literal `'Playfair Display'` in a style will not match. Don't switch back to `next/font/google`: its builds failed when Google returned a font URL format that Turbopack in Next 16.3.0 could not parse.
 
-**Analytics and error tracking via PostHog.** Browser analytics, autocapture, page tracking, and client exception capture start only after the visitor opts in through the consent banner. Server-side errors and business events are disabled unless `POSTHOG_SERVER_ENABLED=true` is explicitly set. **PII discipline:** the user's idea text, chat content, and email addresses are not intentionally passed to PostHog; captures are restricted to route metadata, error type, and other non-content context. See the public [privacy notice](/privacy) for the data flow and consent controls. Source maps are uploaded automatically when the PostHog build credentials are present; maps are deleted from `.next/static` after upload.
+**Analytics and error tracking via PostHog.** Browser analytics, autocapture, page tracking, and client exception capture start only after the visitor opts in through the consent banner. Session replay is turned off in `src/lib/posthog.ts`, so changing the PostHog project's settings does not turn it on. Server-side errors and business events are disabled unless `POSTHOG_SERVER_ENABLED=true` is explicitly set. **PII discipline:** the user's idea text, chat content, and email addresses are not intentionally passed to PostHog; captures are restricted to route metadata, error type, and other non-content context. See the public [privacy notice](/privacy) for the data flow and consent controls. Source maps are uploaded automatically when the PostHog build credentials are present; maps are deleted from `.next/static` after upload.
 
 ---
 

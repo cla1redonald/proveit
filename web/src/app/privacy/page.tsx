@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "How ProveIt collects and uses information.",
 };
 
-const LAST_UPDATED = "27 December 2026";
+const LAST_UPDATED = "30 December 2026";
 
 export default function PrivacyPage() {
   return (
@@ -56,6 +56,16 @@ export default function PrivacyPage() {
                 sent to Anthropic to generate the validation and research
                 response. Both checks may use Anthropic&apos;s web-search
                 capability.
+              </li>
+              <li>
+                <strong style={{ color: "var(--text-primary)" }}>Shared score cards:</strong>{" "}
+                if you open the share panel, your three scores, and the idea
+                name if you type one, are sent to ProveIt&apos;s server to draw
+                the card. A share link holds the same details, and anyone with
+                the link can see them. ProveIt does not save them, but they can
+                appear in its hosting provider&apos;s logs, and browsers, the
+                hosting provider and sites where the link is posted may keep a
+                copy of the card.
               </li>
               <li>
                 <strong style={{ color: "var(--text-primary)" }}>Contact details:</strong>{" "}

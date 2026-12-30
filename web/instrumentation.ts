@@ -9,8 +9,9 @@
  * runtime errors are skipped (we don't deploy edge functions for ProveIt).
  *
  * PII: pass route metadata only — no headers other than path, method, and
- * the PostHog distinct_id cookie (so errors link to the right user). Idea
- * text, chat messages, and emails must stay private.
+ * the PostHog distinct_id cookie (so errors link to the right user). The path
+ * goes without its query string. Idea text, idea names, chat messages, and
+ * emails must stay private.
  */
 
 export function register(): void {
@@ -36,9 +37,8 @@ export const onRequestError = async (
 ): Promise<void> => {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
-  // Lazy-require avoids loading posthog-node into the edge runtime bundle.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { captureServerException } = require("./src/lib/posthog-server") as typeof import("./src/lib/posthog-server");
+  // Lazy import avoids loading posthog-node into the edge runtime bundle.
+  const { captureServerException } = await import("./src/lib/posthog-server");
 
   // Extract the PostHog distinct_id from the cookie so the error attaches
   // to the same person as their session events. Cookie format set by
@@ -71,7 +71,8 @@ export const onRequestError = async (
       route_kind: context.routerKind,
       route_type: context.routeType,
       request_method: request.method,
-      request_path: request.path,
+      // Without the query: a share address holds the idea's name.
+      request_path: request.path?.split("?")[0],
     },
     distinctId
   );

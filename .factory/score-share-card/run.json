@@ -1,0 +1,573 @@
+{
+  "version": 1,
+  "run": "score-share-card",
+  "base": "c6d501d28632b9cb0626cd18ea23e3c5b6b86436",
+  "criteria": [
+    {
+      "id": "AC1",
+      "verifier": "unit",
+      "route": null
+    },
+    {
+      "id": "AC2",
+      "verifier": "unit",
+      "route": null
+    },
+    {
+      "id": "AC3",
+      "verifier": "unit",
+      "route": null
+    },
+    {
+      "id": "AC4",
+      "verifier": "unit",
+      "route": null
+    },
+    {
+      "id": "AC5",
+      "verifier": "unit",
+      "route": null
+    },
+    {
+      "id": "AC6",
+      "verifier": "runtime",
+      "route": null
+    },
+    {
+      "id": "AC7",
+      "verifier": "unit",
+      "route": null
+    },
+    {
+      "id": "AC8",
+      "verifier": "unit",
+      "route": null
+    },
+    {
+      "id": "AC9",
+      "verifier": "unit",
+      "route": null
+    },
+    {
+      "id": "AC10",
+      "verifier": "unit",
+      "route": null
+    },
+    {
+      "id": "AC11",
+      "verifier": "unit",
+      "route": null
+    },
+    {
+      "id": "AC12",
+      "verifier": "unit",
+      "route": null
+    },
+    {
+      "id": "AC13",
+      "verifier": "unit",
+      "route": null
+    },
+    {
+      "id": "AC14",
+      "verifier": "unit",
+      "route": null
+    },
+    {
+      "id": "AC15",
+      "verifier": "unit",
+      "route": null
+    },
+    {
+      "id": "AC16",
+      "verifier": "unit",
+      "route": null
+    }
+  ],
+  "docs": [],
+  "threads": [
+    {
+      "id": "T1",
+      "files": [
+        "web/src/lib/share.ts",
+        "web/src/lib/share-card.tsx",
+        "web/src/app/api/share-card/route.ts",
+        "web/src/app/share/page.tsx",
+        "web/src/lib/posthog.ts",
+        "web/instrumentation.ts",
+        "web/README.md",
+        "web/ARCHITECTURE.md"
+      ],
+      "tests": [
+        "web/tests/integration/api-share-card.test.ts",
+        "web/tests/unit/share-page.test.tsx",
+        "web/tests/unit/share-link.test.ts",
+        "web/tests/unit/share-analytics.test.ts"
+      ],
+      "red": "2bff75202384febc1247fb41733219e9ceeba1f9",
+      "proves": [
+        {
+          "criterion": "AC1",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC1",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC1",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC1",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC3",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC3",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/integration/api-share-card.test.ts"
+        },
+        {
+          "criterion": "AC13",
+          "file": "web/tests/unit/share-analytics.test.ts"
+        },
+        {
+          "criterion": "AC13",
+          "file": "web/tests/unit/share-analytics.test.ts"
+        },
+        {
+          "criterion": "AC13",
+          "file": "web/tests/unit/share-analytics.test.ts"
+        },
+        {
+          "criterion": "AC13",
+          "file": "web/tests/unit/share-analytics.test.ts"
+        },
+        {
+          "criterion": "AC13",
+          "file": "web/tests/unit/share-analytics.test.ts"
+        },
+        {
+          "criterion": "AC15",
+          "file": "web/tests/unit/share-analytics.test.ts"
+        },
+        {
+          "criterion": "AC15",
+          "file": "web/tests/unit/share-analytics.test.ts"
+        },
+        {
+          "criterion": "AC15",
+          "file": "web/tests/unit/share-analytics.test.ts"
+        },
+        {
+          "criterion": "AC15",
+          "file": "web/tests/unit/share-analytics.test.ts"
+        },
+        {
+          "criterion": "AC15",
+          "file": "web/tests/unit/share-analytics.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-link.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-link.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-link.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-link.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-link.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-link.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-link.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-link.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-link.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-link.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-link.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-link.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-link.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-link.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-link.test.ts"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-link.test.ts"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC2",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC4",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC4",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC4",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC5",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC5",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC5",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC12",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC13",
+          "file": "web/tests/unit/share-page.test.tsx"
+        },
+        {
+          "criterion": "AC13",
+          "file": "web/tests/unit/share-page.test.tsx"
+        }
+      ]
+    },
+    {
+      "id": "T2",
+      "files": [
+        "web/src/components/validate/ShareScore.tsx",
+        "web/src/components/validate/ChatInterface.tsx",
+        "web/src/app/privacy/page.tsx",
+        "web/COPY.md",
+        "web/README.md"
+      ],
+      "tests": [
+        "web/tests/unit/share-score.test.tsx",
+        "web/tests/unit/privacy-share.test.tsx"
+      ],
+      "red": "9c4079e20b8c713ec9ece1fadd49748f02d96e1e",
+      "proves": [
+        {
+          "criterion": "AC16",
+          "file": "web/tests/unit/privacy-share.test.tsx"
+        },
+        {
+          "criterion": "AC16",
+          "file": "web/tests/unit/privacy-share.test.tsx"
+        },
+        {
+          "criterion": "AC7",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC7",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC7",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC7",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC7",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC7",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC7",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC7",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC7",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC7",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC7",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC7",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC7",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC7",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC7",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC8",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC8",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC8",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC8",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC9",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC9",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC9",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC10",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC10",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC10",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC11",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC13",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC14",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC14",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC14",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC14",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC14",
+          "file": "web/tests/unit/share-score.test.tsx"
+        },
+        {
+          "criterion": "AC14",
+          "file": "web/tests/unit/share-score.test.tsx"
+        }
+      ]
+    }
+  ]
+}
