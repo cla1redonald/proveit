@@ -51,6 +51,7 @@ Browser
         ├── SearchingIndicator (Client)     — search-query log + dots during research phase
         ├── ScorePanel (Client)             — live Desirability/Viability/Feasibility + kill signals
         ├── DownloadButton (Client)         — generates + downloads discovery.md (with inline error)
+        ├── ShareScore (Client)             — SHARE YOUR SCORE button + panel, once all three scores are valid
         └── FullBundlePointer (Client)      — shown on complete; points to /proveit CLI for full 7-artefact bundle
 
 Hooks (src/hooks/)
@@ -454,7 +455,7 @@ Both take the same query string, read by `src/lib/share.ts`:
 
 **`/share`** shows that picture with a plain `<img>` (`next/image` refuses a local address with a query string), sets the link preview to it at its `https://proveit.tools` address, and asks search engines not to index the page. It is "not found" when a score is not valid.
 
-Nothing is stored. Because the name is in the address, browser analytics cuts both addresses at the `?` before an event is sent (`before_send` in `src/lib/posthog.ts`), PostHog's feature flags are off (their request bypasses that step), the card is marked `ph-no-capture`, and server error reports give the path without the query.
+Nothing is stored. Because the name is in the address, browser analytics cuts both addresses at the `?` before an event is sent (`before_send` in `src/lib/posthog.ts`), PostHog's feature flags are off (their request bypasses that step), session replay is off for the whole site (it would record the name from the `/share` page's `<head>`, compressed before that step), the card is marked `ph-no-capture`, and server error reports give the path without the query.
 
 ---
 

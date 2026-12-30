@@ -82,8 +82,11 @@ export function initPostHog(): void {
     person_profiles: "identified_only",
     // Shared idea names never leave in an event. Feature flags are off because
     // before_send does not see their request, which carries the first address.
+    // Session replay is off, whatever the PostHog project says: it records the
+    // /share page's <head>, name included, and compresses it before before_send.
     before_send: (event) => withoutShareDetails(event) as typeof event,
     advanced_disable_feature_flags: true,
+    disable_session_recording: true,
     loaded: (ph) => {
       if (process.env.NODE_ENV === "development") {
         ph.debug();
