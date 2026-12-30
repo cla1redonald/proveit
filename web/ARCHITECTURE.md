@@ -909,7 +909,7 @@ No other secrets. No database credentials. No third-party API keys.
 
 **Chosen:** localStorage for session state.
 **Rejected:** Supabase, PlanetScale, Redis.
-**Rationale:** No auth, no user accounts. A database would require user identification. localStorage is sufficient for single-browser session continuity. The privacy model is explicit: data stays in the browser, nothing is sent to a server except active API calls.
+**Rationale:** No auth, no user accounts. A database would require user identification. localStorage is sufficient for single-browser session continuity. The privacy model is explicit: session data stays in the browser's localStorage and is sent to a server only by active API calls. A share link is the other way out: it carries the three scores and the optional idea name, which reach ProveIt's server when the card is drawn or the `/share` page is opened (a page request, not an API call), and reach any site where the link is posted. Nothing is stored in a database.
 
 ### Decision 4: POST for the routes that call Claude
 
