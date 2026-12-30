@@ -14,6 +14,7 @@ import PhaseIndicator from "./PhaseIndicator";
 import SearchingIndicator from "./SearchingIndicator";
 import ScorePanel from "./ScorePanel";
 import DownloadButton from "./DownloadButton";
+import ShareScore from "./ShareScore";
 import FullBundlePointer from "./FullBundlePointer";
 import type {
   Message,
@@ -667,6 +668,7 @@ export default function ChatInterface() {
               <div className="flex flex-col sm:flex-row gap-[var(--space-4)]">
                 <DownloadButton session={activeSession} />
               </div>
+              <ShareScore scores={activeSession.scores} />
               <FullBundlePointer />
             </div>
           )}

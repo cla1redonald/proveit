@@ -199,6 +199,7 @@ web/
 │   │                                        # + ChatInput + PhaseIndicator
 │   │                                        # + SearchingIndicator + ScorePanel
 │   │                                        # + DownloadButton + FullBundlePointer
+│   │                                        # + ShareScore
 │   ├── hooks/                               # useStream + useSession
 │   ├── lib/
 │   │   ├── anthropic.ts          # Anthropic client (server-only guard)

@@ -389,6 +389,44 @@ DOWNLOAD FILENAME FORMAT
 "proveit-{idea-slug}-{YYYY-MM-DD}.md"
 (idea-slug: first 4 words of idea, lowercased, hyphenated, truncated to 40 chars)
 
+SHARE BUTTON (shown below Download button in findings and complete, once all three scores are valid; opens and closes the share panel)
+"SHARE YOUR SCORE"
+
+SHARE PANEL NAME FIELD LABEL
+"Idea name (optional)"
+
+SHARE PANEL NAME HINT
+"Shown on the card, without emoji. Anyone with the link can see it."
+
+SHARE PANEL LINKEDIN LINK
+"SHARE ON LINKEDIN"
+
+SHARE PANEL X LINK
+"SHARE ON X"
+
+SHARE TEXT FOR X
+"I ran {name} through ProveIt: Desirability {d}/10, Viability {v}/10, Feasibility {f}/10."
+(with no name: "I ran my product idea through ProveIt: ...")
+
+SHARE PANEL COPY BUTTON
+"COPY LINK"
+
+SHARE PANEL COPY BUTTON (after copying)
+"LINK COPIED"
+
+SHARE PANEL COPY FAILURE (followed by the full link as text)
+"Couldn't copy the link. Copy it from here:"
+
+SHARE PANEL DOWNLOAD LINK
+"DOWNLOAD IMAGE"
+
+SHARE CARD DOWNLOAD FILENAME
+"proveit-scores.png"
+
+SHARE CARD IMAGE DESCRIPTION (in the panel and on /share)
+"ProveIt scores for {name}: Desirability {d}/10, Viability {v}/10, Feasibility {f}/10"
+(with no name: "ProveIt scores: ...")
+
 GAMMA DECK BUTTON
 "GENERATE GAMMA DECK"
 
@@ -479,3 +517,53 @@ These are not copy strings — they are rules for any AI-generated copy that Pro
 5. Error messages state what happened and what to do. Not what went wrong technically.
 6. Never say "Oops" or "Uh oh" or "Hmm". These soften errors and undermine the tool-like character of the product.
 7. Use "ProveIt" (one word, capital P, capital I) — never "Prove It" (two words) or "proveit" (lowercase).
+
+---
+
+## 7. Shared Score Card Page (`/share`)
+
+```
+BROWSER TAB TITLE (never includes the idea name)
+"Shared scores — ProveIt"
+
+LINK PREVIEW TITLE
+"ProveIt scores: Desirability {d}/10, Viability {v}/10, Feasibility {f}/10"
+
+WORDMARK (links to the home page)
+"ProveIt"
+
+CARD IMAGE DESCRIPTION
+"ProveIt scores for {name}: Desirability {d}/10, Viability {v}/10, Feasibility {f}/10"
+(with no name: "ProveIt scores: ...")
+
+BELOW THE CARD
+"These scores come from the link. ProveIt doesn't verify them."
+
+BUTTON (links to the home page)
+"CHECK YOUR OWN IDEA"
+```
+
+### Text drawn on the card picture
+
+```
+TOP LEFT
+"ProveIt"
+
+TOP RIGHT
+"FULL VALIDATION"
+
+HEADLINE
+"{name}"
+(with no name: "How my idea scored")
+
+COLUMN HEADINGS
+"DESIRABILITY"
+"VIABILITY"
+"FEASIBILITY"
+
+SCORE
+"{score}/10"
+
+BOTTOM LEFT
+"proveit.tools"
+```
