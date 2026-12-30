@@ -143,6 +143,36 @@ describe("checkSpend / recordSpend (in-memory fallback)", () => {
   });
 });
 
+describe("a ceiling of 0", () => {
+  beforeEach(() => {
+    resetSpendStores();
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
+    vi.stubEnv("DAILY_SPEND_CEILING_USD", "5");
+    vi.stubEnv("PER_IP_DAILY_CEILING_USD", "1");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(["0", "0.00", " 0 "])("stops every call when the daily ceiling is %j", async (value) => {
+    vi.stubEnv("DAILY_SPEND_CEILING_USD", value);
+    const result = await checkSpend("5.5.5.5", 0.05);
+    expect(result).toMatchObject({ allowed: false, reason: "global_cap", globalCeilingUsd: 0 });
+  });
+
+  it("stops every call when the per-IP ceiling is 0", async () => {
+    vi.stubEnv("PER_IP_DAILY_CEILING_USD", "0");
+    const result = await checkSpend("5.5.5.5", 0.05);
+    expect(result).toMatchObject({ allowed: false, reason: "per_ip_cap", ipCeilingUsd: 0 });
+  });
+
+  it.each(["", "   "])("still uses the defaults when the value is blank (%j)", async (value) => {
+    vi.stubEnv("DAILY_SPEND_CEILING_USD", value);
+    vi.stubEnv("PER_IP_DAILY_CEILING_USD", value);
+    const result = await checkSpend("5.5.5.5", 0.05);
+    expect(result).toMatchObject({ allowed: true, globalCeilingUsd: 5, ipCeilingUsd: 1 });
+  });
+});
+
 describe("resetSpendStores", () => {
   beforeEach(() => {
     delete process.env.UPSTASH_REDIS_REST_URL;

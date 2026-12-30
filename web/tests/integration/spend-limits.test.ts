@@ -161,3 +161,18 @@ describe("a request that Claude pauses", () => {
     expect(await spent()).toBeCloseTo(1.002, 5);
   });
 });
+
+describe("a daily ceiling of 0", () => {
+  it.each([
+    ["Fast Check", postFast],
+    ["the first chat message", () => postChat("brain_dump")],
+    ["chat", () => postChat("discovery")],
+    ["research", () => postChat("research")],
+  ])("turns %s away without calling Claude", async (_name, post) => {
+    vi.stubEnv("DAILY_SPEND_CEILING_USD", "0");
+    const res = await post();
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ reason: "global_cap" });
+    expect(create).not.toHaveBeenCalled();
+  });
+});
