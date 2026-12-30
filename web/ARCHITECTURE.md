@@ -26,6 +26,9 @@ Reflects actual `src/` tree as of 2026-05-10. Updated after the security/typogra
 ```
 Browser
 │
+├── /share (Shared score card — src/app/share/page.tsx, Server Component)
+│   └── <img> of GET /api/share-card        — scores and name come from the query string
+│
 ├── / (Home — src/app/page.tsx, Server Component)
 │   ├── HowItWorks (inline, Server)        — three-step "how it works" panel
 │   └── ResumeSessionBanner (Client)       — reads localStorage; shows resume / start-fresh
@@ -61,11 +64,14 @@ Server-side libraries (src/lib/, all "server-only" where applicable)
 ├── streaming.ts                           — line-based stream parser shared by hooks
 ├── markdown.ts                            — discovery.md generation for download
 ├── session.ts                             — localStorage schema + CRUD
+├── share.ts                               — share details in the address + name tidying (also used by the browser)
+├── share-card.tsx                         — draws the score card picture with next/og
 └── utils.ts                               — getRelativeTime()
 
 API Route Handlers (server-side only)
 ├── POST /api/fast                         — single-shot Fast Check (rate-limited 10/min)
-└── POST /api/chat                         — streaming Full Validation turns (rate-limited 5/min)
+├── POST /api/chat                         — streaming Full Validation turns (rate-limited 5/min)
+└── GET /api/share-card                    — score card PNG (no Claude call, not rate-limited)
 
 Middleware
 └── src/middleware.ts                      — origin guard for /api/* (CORS, derives allowed origin from Host)
@@ -105,7 +111,7 @@ Removed since the original spec: `IdeaInput`, `ModeSelector`, `FastLayout`, `Res
 
 ### Layer 2: API Layer — Route Handlers
 
-Two routes. Both are POST. Both stream. Both validate inputs with Zod before touching the Anthropic SDK.
+Two routes call Claude. Both are POST. Both stream. Both validate inputs with Zod before touching the Anthropic SDK. A third route, `GET /api/share-card`, only draws a picture (see Section 6).
 
 **POST /api/fast**
 
@@ -432,6 +438,23 @@ const tools = phase === "research"
 **Context truncation:**
 
 Before calling Anthropic, if `messages.length > 48`, drop messages from index 0 upward until `messages.length === 48`. The system prompt is prepended by the Route Handler — it is not in the messages array — so it is always preserved.
+
+---
+
+### GET /api/share-card and /share
+
+Both take the same query string, read by `src/lib/share.ts`:
+
+| Parameter | Meaning |
+|-----------|---------|
+| `d`, `v`, `f` | Desirability, Viability and Feasibility. Each is required once, from 1 to 10 with at most one decimal place. |
+| `name` | Optional idea name. The first is used. It is normalised to NFC, cut down to the characters the built-in font can draw, and kept to 60 characters. |
+
+**`GET /api/share-card`** answers with a 1200 × 630 PNG and `Cache-Control: public, max-age=86400`, or with `400 { "error": "..." }` when a score is not valid. The character limit on the name is what stops `next/og` from fetching fonts or emoji from other websites.
+
+**`/share`** shows that picture with a plain `<img>` (`next/image` refuses a local address with a query string), sets the link preview to it at its `https://proveit.tools` address, and asks search engines not to index the page. It is "not found" when a score is not valid.
+
+Nothing is stored. Because the name is in the address, browser analytics cuts both addresses at the `?` before an event is sent (`before_send` in `src/lib/posthog.ts`), PostHog's feature flags are off (their request bypasses that step), the card is marked `ph-no-capture`, and server error reports give the path without the query.
 
 ---
 
@@ -779,7 +802,7 @@ The API key is never returned in any API response. Error messages never include 
 
 ### Input Validation
 
-All Route Handler inputs are validated with Zod before any downstream processing. The Zod schemas are defined in Section 6. Validation failures return 400 immediately — the Anthropic client is never invoked on invalid input.
+The POST Route Handlers validate their inputs with Zod before any downstream processing. The Zod schemas are defined in Section 6. Validation failures return 400 immediately — the Anthropic client is never invoked on invalid input. `GET /api/share-card` checks its query string with `src/lib/share.ts`.
 
 Additional validation rules:
 - `idea` field: strip leading/trailing whitespace before validation
@@ -887,9 +910,9 @@ No other secrets. No database credentials. No third-party API keys.
 **Rejected:** Supabase, PlanetScale, Redis.
 **Rationale:** No auth, no user accounts. A database would require user identification. localStorage is sufficient for single-browser session continuity. The privacy model is explicit: data stays in the browser, nothing is sent to a server except active API calls.
 
-### Decision 4: POST for all routes
+### Decision 4: POST for the routes that call Claude
 
-**Chosen:** POST for `/api/fast` and `/api/chat`.
+**Chosen:** POST for `/api/fast` and `/api/chat`. `/api/share-card` is a GET, because a picture has to load from a plain address.
 **Rejected:** GET with query params.
 **Rationale:** Next.js 15 breaking change — GET Route Handlers are no longer cached by default. POST avoids ambiguity, supports request bodies naturally, and correctly signals the side-effect (LLM call) semantics.
 

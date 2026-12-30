@@ -6,6 +6,27 @@ export const ANALYTICS_CONSENT_KEY = "proveit_analytics_consent";
 export const ANALYTICS_CONSENT_EVENT = "proveit:analytics-consent";
 export type AnalyticsConsent = "granted" | "denied";
 
+/** A share address from its "?" on, which can hold the idea's name. */
+const SHARE_QUERY = /(\/(?:share|api\/share-card)\/?)\?[\s\S]*/;
+
+/**
+ * Cut share addresses at the "?" in every text of an event, keys included
+ * (heatmap data is keyed by page address). Everything after the "?" goes,
+ * because nothing reliably marks where an address ends inside other text.
+ */
+function withoutShareDetails(value: unknown): unknown {
+  if (typeof value === "string") return value.replace(SHARE_QUERY, "$1");
+  if (Array.isArray(value)) return value.map(withoutShareDetails);
+  // Plain objects only, so that the timestamp stays a Date.
+  if (Object.prototype.toString.call(value) !== "[object Object]") return value;
+  return Object.fromEntries(
+    Object.entries(value as object).map(([key, entry]) => [
+      withoutShareDetails(key),
+      withoutShareDetails(entry),
+    ])
+  );
+}
+
 /** Read the browser-only analytics choice without touching localStorage on SSR. */
 export function getAnalyticsConsent(): AnalyticsConsent | null {
   if (typeof window === "undefined") return null;
@@ -59,6 +80,10 @@ export function initPostHog(): void {
     capture_exceptions: true,
     persistence: "localStorage+cookie",
     person_profiles: "identified_only",
+    // Shared idea names never leave in an event. Feature flags are off because
+    // before_send does not see their request, which carries the first address.
+    before_send: (event) => withoutShareDetails(event) as typeof event,
+    advanced_disable_feature_flags: true,
     loaded: (ph) => {
       if (process.env.NODE_ENV === "development") {
         ph.debug();
