@@ -66,6 +66,8 @@ interface SpendCheck {
 | `UPSTASH_REDIS_REST_URL` | — | Required for production (shared with rate-limit.ts) |
 | `UPSTASH_REDIS_REST_TOKEN` | — | Same |
 
+`0` on either ceiling stops every call. A value that is blank, negative or not a number means the default.
+
 Read at call time, not module load time. On Vercel a changed value still needs a new deployment.
 
 ## 5. Route integration contract
@@ -121,10 +123,11 @@ Clients can branch on `reason` if they want to display different messaging or au
 
 ## 8. Test coverage
 
-Unit (`tests/unit/spend-ledger.test.ts` — 15 tests):
+Unit (`tests/unit/spend-ledger.test.ts`):
 - `estimateCost` per endpoint + phase
 - `checkSpend` happy path (under both ceilings)
 - `checkSpend` blocks with `per_ip_cap` when one IP over its limit
+- `checkSpend` blocks every call when either ceiling is `0`
 - `checkSpend` allows other IPs when only first IP over limit
 - `checkSpend` blocks with `global_cap` when global ceiling hit (multiple IPs)
 - `checkSpend` global cap takes precedence when both would block

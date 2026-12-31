@@ -234,11 +234,12 @@ export function resetSpendStores(): void {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
+/** 0 is a real ceiling: it stops all spending. Blank, negative or not a number means the default. */
 function readCeiling(envVar: string, fallback: number): number {
-  const raw = process.env[envVar];
+  const raw = process.env[envVar]?.trim(); // Number(" ") is 0, which would shut the site
   if (!raw) return fallback;
   const n = Number(raw);
-  return Number.isFinite(n) && n > 0 ? n : fallback;
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
 function todayKey(): string {
