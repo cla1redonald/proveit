@@ -168,7 +168,7 @@ has comment '^- `a\.js`'                      "out of time: still reports, namin
 printf '\0\1\2' > data.zip; g add data.zip && g commit -qm zip; run REQUIRED=true; rc_is 1 "a file no model can read: blocks when a review is required"
 has comment '^- `data\.zip`'                  "a file no model can read: named as not reviewed"
 hasnt sent 'data\.zip$'                       "a file no model can read: not sent"
-has log '^::error title=NOT REVIEWED::.*does not look like an outage.*changed or taken out' "a file no model can read: the red message says it is no outage, and what to do"
+has log '^::error title=NOT REVIEWED::.*does not look like an outage.*needs line breaks.*taken out.*review-skip' "a file no model can read: the red message says it is no outage, and what to do"
 g reset -q --hard HEAD~1
 g checkout -q -b many; for i in $(seq 1 70); do echo "x$i" > "f$i.txt"; done; g add f*.txt && g commit -qm many; run MAX_CALLS=1
 has comment '^- and [0-9]+ more'              "many unreviewed files: the list is cut and says so"
@@ -369,6 +369,33 @@ g checkout -q -b module refs/remotes/origin/main; g update-index --add --cachein
 rc_is 1                                       "a submodule, and nothing else: blocks, never trivial"; has comment 'a submodule, whose code is not in this diff' "a submodule, and nothing else: says why"
 g update-ref refs/remotes/origin/pics HEAD; g rm -q --cached vendor; g commit -qm unmodule; run BASE_REF=pics REQUIRED=true
 rc_is 1                                       "a submodule taken out: blocks"; has comment 'a submodule, whose code is not in this diff' "a submodule taken out: says why"
+g checkout -q -b submodulepic module; picture x.png > m.png; g add m.png; g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,vendor.png"; g commit -qm sub; g update-ref refs/remotes/origin/pics HEAD
+g rm -q --cached vendor.png; rm -rf vendor.png; picture x.png > vendor.png; g add vendor.png; g commit -qm swapsub; run BASE_REF=pics REQUIRED=true
+rc_is 1                                       "a submodule swapped for a picture: blocks"; has comment '^- `vendor\.png`' "a submodule swapped for a picture: named as not reviewed"
+g checkout -q -b bogus refs/remotes/origin/main; for n in 'zz.js' ':(bogus)x.js'; do for i in $(seq 1 12); do echo "export const z$i = $i"; done > "$n"; done; g add .; g commit -qm bogus; run REQUIRED=true
+cross; has cross '^\+export const z1 = 1'      "a file name that reads as a git pattern: the cross-file pass still sees the change"
+g checkout -q -b hiddenmodule refs/remotes/origin/main; printf '[submodule "v"]\n\tpath = vendor\n\turl = https://x/y\n\tignore = all\n' > .gitmodules; g add .gitmodules
+g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,vendor"; g commit -qm hidden; run REQUIRED=true
+rc_is 1                                       "a submodule that .gitmodules tells git to leave out: blocks"; has comment '^- `vendor`' "a submodule that .gitmodules tells git to leave out: named"
+g reset -q --hard; g checkout -q -b docmodule refs/remotes/origin/main; g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,lib.md"; g commit -qm docmodule; run REQUIRED=true
+rc_is 1                                       "a submodule named like a document: blocks"; has comment '^- `lib\.md`' "a submodule named like a document: named"
+g reset -q --hard; g checkout -q -b codelock refs/remotes/origin/main; echo 'run();' > payload.lock; echo 'require("./payload.lock")' > use.js; g add .; g commit -qm codelock; run REQUIRED=true
+has sent 'File: use\.js$'                     "one line of code beside a lockfile: sent, never trivial"; has comment '^- `payload\.lock`' "one line of code beside a lockfile: the lockfile is named"
+g rm -q use.js; g commit -qm lockonly; run REQUIRED=true
+has comment '^- `payload\.lock`'              "only a lockfile: named"; has log 'Review result::nothing to review, only docs or lockfiles changed\. 1 lockfile\(s\) were not reviewed$' "only a lockfile: the result says it was not reviewed"
+g checkout -q -b mdx refs/remotes/origin/main; for i in $(seq 1 12); do echo "export const x$i = $i"; done > page.mdx; g add .; g commit -qm mdx; run REQUIRED=true
+has sent 'File: page\.mdx$'                   "code in an .mdx file, and nothing else: sent, never docs-only"
+g tag origin/main; run REQUIRED=true; g tag -d origin/main >/dev/null
+has sent 'File: page\.mdx$'                   "a tag named like the base branch: the change is still reviewed"
+g checkout -q -b nul refs/remotes/origin/main; echo '*.js diff' > .gitattributes; { printf '\0\n'; for i in $(seq 1 12); do echo "export const n$i = $i"; done; } > a1.js; echo 'export const m = 1' > b1.js; g add .; g commit -qm nul; run REQUIRED=true
+cross; has cross '^\+export const n12 = 12'    "a NUL byte in a text file: the cross-file pass still sees the change"
+g checkout -q -b big refs/remotes/origin/main; for i in $(seq 1 69); do echo "$i" > "n$i.js"; done; g add .; g commit -qm big; rm -f "$T/all"
+for turn in 1 2 3; do run MAX_CALLS=40 REQUIRED=true; jq -n --rawfile b "$T/comment" '{user:{login:"github-actions[bot]"},body:$b}' >> "$T/all"; jq -s . "$T/all" > "$T/earlier"; done
+if [ "$(calls)" = 0 ] && [ "$rc" = 0 ]; then ok "more diffs than one record holds: all pass after re-runs, and none is paid for twice"; else bad "more diffs than one record holds: still $(calls) calls on the third run, exit $rc"; fi
+rm -f "$T/earlier"
+mkdir -p "$T/awkbin"; printf '#!/bin/sh\ncase "$*" in *"dir="*) exit 1;; esac\nexec %s "$@"\n' "$(command -v awk)" > "$T/awkbin/awk"; chmod +x "$T/awkbin/awk"
+g checkout -q "$home"; run PATH="$T/awkbin:$T/bin:$PATH" REQUIRED=true
+rc_is 1                                       "a diff that cannot be split: blocks"; if [ -e "$T/sent" ] && grep -q '^File: ' "$T/sent"; then bad "a diff that cannot be split: no empty diff is sent"; else ok "a diff that cannot be split: no empty diff is sent"; fi
 g reset -q --hard; g checkout -q "$home"
 
 echo "a list of files git will not give"
