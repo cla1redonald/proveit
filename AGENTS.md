@@ -93,7 +93,8 @@ Research phases are delegated to Sonnet subagents for speed.
 
 - **Needs the repo secret `OPENAI_API_KEY`, and each push is a paid run.** Keep a monthly limit on that key.
 - **Only an answer that ends with a `VERDICT:` line counts.** Anything else (no key, an outage, a blank reply) puts NOT REVIEWED at the top of the PR comment.
-- **The check fails when it says NOT REVIEWED,** because the repo variable `SHIPIT_REVIEW_REQUIRED` is set to `true` here. Without that setting it goes green, and only the comment says so.
+- **The check fails when it says NOT REVIEWED,** and the message says whether it looks like an outage and what to do. Nothing in a commit message skips it. In a long outage, setting the repo variable `SHIPIT_REVIEW_REQUIRED` to `false` makes it a warning on a green check.
+- **Pictures and fonts (png, jpg, jpeg, gif, webp, ico, woff, woff2) and deleted binary files are named in the comment and stay green.** Any other binary file, such as a PDF, is red. A change of only docs and pictures is not sent, and neither is one under 10 lines of code. A prompt counts as code.
 - **Tests:** `bash tests/independent-review.sh` runs the workflow's own script with the model stubbed. CI runs it, and any `scripts/*.test.mjs`, in the Script tests job.
 
 It replaced a version that used GitHub Models, which GitHub retired. That one posted blank reviews and stayed green.

@@ -4,11 +4,9 @@
 # that as a pass for months. It now calls OpenAI. These cases run the script from the workflow file itself, with curl
 # (the model) and gh stubbed: no network, no spend.
 # Run:  bash tests/independent-review.sh [workflow.yml]     (exit 0 = all passed)
-# MUST_FIX_RC=1 for a repo whose copy blocks on VERDICT: MUST-FIX (FocusBoard). Here it is advisory.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WF="$(cd "$(dirname "${1:-$ROOT/.github/workflows/independent-review.yml}")" && pwd)/$(basename "${1:-independent-review.yml}")"
-MUST_FIX_RC="${MUST_FIX_RC:-0}"
 T="$(mktemp -d "${TMPDIR:-/tmp}/shipit-review.XXXXXX")" && [ -d "$T" ] || { echo "cannot make a temp dir" >&2; exit 2; }
 trap 'rm -rf "$T"' EXIT
 pass=0; failn=0
@@ -50,7 +48,7 @@ g add . && g commit -qm change
 run() { # run [VAR=value...]: review the PR with the answers in $T/answer (and answer-b for b.js)
   rm -f "$T/comment" "$T/calls" "$T/sent"; : > "$T/comment"
   env STUB="$T" PATH="$T/bin:$PATH" GH_TOKEN=x PR=1 BASE_REF=main GITHUB_HEAD_REF=feature REQUIRED=false REVIEW_MODEL=stub \
-    STRICT=false OPENAI_API_KEY=x MAX_CALLS=60 MAX_SECONDS=900 PART_CHARS=60000 MIN_LINES=10 PROMPT_RE="$PROMPT_RE" SHIPIT_FACTORY_BRANCH_RE= "$@" bash "$T/review.sh" > "$T/log" 2>&1
+    STRICT=false OPENAI_API_KEY=x MAX_CALLS=60 MAX_SECONDS=900 PART_CHARS=60000 MIN_LINES=10 PROMPT_RE="$PROMPT_RE" "$@" bash "$T/review.sh" > "$T/log" 2>&1
   rc=$?
 }
 answer() { jq -n --arg c "$1" '{choices:[{message:{content:$c}}]}'; }
@@ -63,9 +61,9 @@ not_reviewed() { # not_reviewed <label>: neither the comment nor the log may rea
   has comment '^- `the cross-file pass`'      "$1: names the cross-file pass"
   has log '^::warning title=NOT REVIEWED::.*a\.js, b\.js' "$1: the check carries a NOT REVIEWED warning"
   hasnt log 'review: OK'                      "$1: never reports OK"
-  rc_is 0                                     "$1: does not block by default"
+  rc_is 0                                     "$1: does not block when SHIPIT_REVIEW_REQUIRED is false"
   run REQUIRED=true
-  rc_is 1                                     "$1: blocks when SHIPIT_REVIEW_REQUIRED is true"
+  rc_is 1                                     "$1: blocks by default"
 }
 
 echo "not a review"
@@ -94,7 +92,7 @@ answer '**VERDICT: OK**' > "$T/answer"; run
 has log 'Independent review: OK'              "a bold verdict counts"
 for v in 'VERDICT: MUST-FIX' '**VERDICT: MUST-FIX**'; do
   answer "[MUST-FIX] line 3"$'\n'"$v" > "$T/answer"; run
-  rc_is "$MUST_FIX_RC"                        "$v: exit code follows this repo's policy"
+  rc_is 0                                     "$v: advisory by default"
   has log 'found MUST-FIX|flagged MUST-FIX'   "$v: flagged"
   hasnt log 'review: OK'                      "$v: not reported as OK"
   run STRICT=true; rc_is 1                    "$v: blocks in strict mode"
@@ -167,19 +165,20 @@ rm -f "$T/answer-b"
 
 run MAX_SECONDS=0 REQUIRED=true; rc_is 1      "out of time: blocks when a review is required"
 has comment '^- `a\.js`'                      "out of time: still reports, naming the files"
-printf '\0\1\2' > logo.png; g add logo.png && g commit -qm png; run
-has comment '^- `logo\.png`'                  "binary file: named as not reviewed"
-hasnt sent 'logo\.png$'                       "binary file: not sent"
+printf '\0\1\2' > data.zip; g add data.zip && g commit -qm zip; run REQUIRED=true; rc_is 1 "a file no model can read: blocks when a review is required"
+has comment '^- `data\.zip`'                  "a file no model can read: named as not reviewed"
+hasnt sent 'data\.zip$'                       "a file no model can read: not sent"
+has log '^::error title=NOT REVIEWED::.*does not look like an outage.*needs line breaks.*taken out.*review-skip' "a file no model can read: the red message says it is no outage, and what to do"
 g reset -q --hard HEAD~1
 g checkout -q -b many; for i in $(seq 1 70); do echo "x$i" > "f$i.txt"; done; g add f*.txt && g commit -qm many; run MAX_CALLS=1
 has comment '^- and [0-9]+ more'              "many unreviewed files: the list is cut and says so"
 has log 'f70\.txt|f9\.txt'                    "many unreviewed files: the log names them all"
 g checkout -q -
 answer $'VERDICT: MUST-FIX\n\nOne more thing' > "$T/answer"; run
-rc_is "$MUST_FIX_RC"                          "MUST-FIX with text after it: exit code follows this repo's policy"
+rc_is 0                                       "MUST-FIX with text after it: advisory by default"
 has log 'found MUST-FIX|flagged MUST-FIX'     "MUST-FIX with text after it: flagged"
 answer $'VERDICT: MUST-FIX\n\nVERDICT: OK' > "$T/answer"; run
-rc_is "$MUST_FIX_RC"                          "MUST-FIX then OK: exit code follows this repo's policy"
+rc_is 0                                       "MUST-FIX then OK: advisory by default"
 has log 'found MUST-FIX|flagged MUST-FIX'     "MUST-FIX then OK: flagged"
 answer 'VERDICT: OK' > "$T/answer"
 run REVIEW_MODEL=openai/gpt-x; has model '^gpt-x$' "an old openai/ model name still works"
@@ -219,6 +218,18 @@ hasnt log 'review: OK'                        "only a lockfile: never reports OK
 if [ -e "$T/calls" ]; then bad "only a lockfile: sends nothing"; else ok "only a lockfile: sends nothing"; fi
 g checkout -q -
 
+echo "a renamed file"
+cross() { awk '/^Definition\/signature lines/{on=1} on' "$T/sent" > "$T/cross"; }
+main="$(git rev-parse refs/remotes/origin/main)"; home="$(git branch --show-current)"; g checkout -q -b renamed "$main"
+for i in $(seq 1 12); do echo "export const r$i = $i"; done > old.js; g add old.js && g commit -qm old && g update-ref refs/remotes/origin/main HEAD
+g mv old.js new.js && g commit -qm rename; run; cross
+has sent 'File: new\.js$'                     "a renamed file: the new path is sent"
+has sent 'File: old\.js$'                     "a renamed file: the removal of the old path is sent"
+has cross '^--- a/old\.js'                    "a renamed file: the cross-file pass names the old path"
+has cross '^-export const r1 = 1'             "a renamed file: the cross-file pass shows what left the old path"
+has cross '^\+export const r1 = 1'            "a renamed file: the cross-file pass shows what the new path adds"
+g update-ref refs/remotes/origin/main "$main"; g checkout -q "$home"
+
 echo "prompts are code"
 prompt_case() { # prompt_case <branch> <path>
   g checkout -q -b "$1" refs/remotes/origin/main; mkdir -p "$(dirname "$2")"
@@ -234,6 +245,10 @@ has log 'nothing to review, only docs'        "only a doc changed: the notice sa
 echo "the key"
 run OPENAI_API_KEY= ; has comment 'no OPENAI_API_KEY' "no key: says why"
 has comment '^## .*NOT REVIEWED: '            "no key: NOT REVIEWED"
+has comment 'A green `review` check does not mean' "no key, blocking off: the comment warns about the green check"
+run OPENAI_API_KEY= REQUIRED=true
+has comment 'That is why the `review` check is red' "no key: the comment says why the check is red"
+hasnt comment 'A green `review` check'        "no key: a red check is not called green"
 if [ -e "$T/calls" ]; then bad "no key: calls nothing"; else ok "no key: calls nothing"; fi
 printf '{"error":{"message":"Incorrect API key provided: sk-proj-ab**yz. See docs"}}' > "$T/answer"; run
 has comment 'Incorrect API key'               "bad key: says why"
@@ -269,11 +284,165 @@ hasnt sent 'SECRET-TWO|line1'                 "the skipped paths are not sent, i
 has comment '^_2 file\(s\) are under paths this repo keeps out of the review'  "the comment counts what was left out"
 has comment '^- `orders/one/holdouts\.md`'    "the comment names what was left out"
 has log 'Review result::reviewed'             "and the rest counts as reviewed"
+printf '/etc/hosts\n../x\norders/**' > .github/review-skip; g add .; g commit -qm 'bad lines'; g update-ref refs/remotes/origin/main HEAD
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "export const e$i = $i"; done > e.js; echo 'SECRET-LAST' >> orders/one/holdouts.md; g add .; g commit -qm 'after bad lines'; run
+has sent 'File: e\.js'                        "a skip line git cannot use does not stop the rest being reviewed"
+has log '^::warning title=\.github/review-skip::' "a skip line git cannot use is called out"
+hasnt sent 'SECRET-LAST'                      "the last skip line counts without a line break"
 g update-ref refs/remotes/origin/main HEAD; echo 'SECRET-THREE' >> orders/one/holdouts.md; echo 'export const d = 1' > d.js; g add . && g commit -qm 'an order and one line of code'; run
 has comment 'trivial change \(1 code line\(s\) < [0-9]+\)\. Not counted: 1 file\(s\) under paths this repo keeps out' "a small change beside a skipped path says what was not counted"
 
+echo "nothing in a commit message switches it off"
+answer 'VERDICT: OK' > "$T/answer"; home=fresh; first="$(git rev-list --max-parents=0 HEAD)"   # a clean start: one base commit, two new files
+g update-ref refs/remotes/origin/main "$first"; g checkout -q -b fresh "$first"
+for f in a b; do for i in 1 2 3 4 5 6 7 8; do echo "export const $f$i = $i"; done > "$f.js"; done; g add a.js b.js; g commit -qm change
+g checkout -q -b token; g commit -q --allow-empty -m 'skip this [no-review] [no-security]'; run
+sent_is 3                                     "[no-review] in a commit message is ignored: the change is reviewed"
+g checkout -q "$home"
+
+echo "pictures and fonts"
+pics() { mkdir -p img; for f in a.png b.JPG c.jpeg d.gif e.webp f.ico g.woff h.woff2; do picture "$f" > "img/$f"; done; }
+picture() { # picture <name>: the opening bytes of a file of that type
+  case "$1" in *.png) printf '\211PNG\r\n\032\n\0';; *.JPG|*.jpeg) printf '\377\330\377\340\0';; *.gif) printf 'GIF89a\1\0';; *.webp) printf 'RIFF\1\0\0\0WEBPVP8 ';;
+    *.ico) printf '\0\0\1\0';; *.woff) printf 'wOFF\0\1\0\0';; *.woff2) printf 'wOF2\0\1\0\0';; esac
+}
+g checkout -q -b pics; pics; g add img; g commit -qm pics; run REQUIRED=true
+rc_is 0                                       "pictures beside code: the check stays green"
+has log 'Review result::reviewed\. 8 picture, font or deleted binary file\(s\) were not reviewed$' "pictures beside code: the result says they were not reviewed"
+for f in a.png b.JPG c.jpeg d.gif e.webp f.ico g.woff h.woff2; do has comment "^- .img/$f.\$" "pictures beside code: names $f"; done
+has comment '^_8 picture or font file'        "pictures beside code: the comment says no model can read them"
+hasnt sent 'img/'                                  "pictures beside code: none is sent"
+g checkout -q "$home"; g checkout -q -b picdocs refs/remotes/origin/main; pics
+for i in $(seq 1 30); do echo "line $i"; done > guide.md; g add .; g commit -qm 'docs and pictures'; run REQUIRED=true
+rc_is 0                                       "only docs and pictures: green"
+if [ -e "$T/calls" ]; then bad "only docs and pictures: nothing is sent"; else ok "only docs and pictures: nothing is sent"; fi
+has log 'Review result::nothing to review, only docs' "only docs and pictures: the notice says so"
+has comment '^- `img/a\.png`'                 "only docs and pictures: the pictures are named"
+g update-ref refs/remotes/origin/pics HEAD; g rm -q img/a.png; g commit -qm gone; run BASE_REF=pics REQUIRED=true
+rc_is 0                                       "a picture taken out: green"; has comment '^- `img/a\.png`' "a picture taken out: named"
+printf 'doevil\n' > img/tool.png; echo '*.png -diff' > .gitattributes; g add .; g commit -qm hidden; run REQUIRED=true
+rc_is 1                                       "text named like a picture and hidden by .gitattributes: blocks"
+has comment '^- `img/tool\.png`'              "text named like a picture and hidden by .gitattributes: named as not reviewed"
+g rm -q .gitattributes; printf '#!/bin/bash\necho ran\nexit 0\n\0' > img/tool.png; g add .; g commit -qm nul; run REQUIRED=true
+rc_is 1                                       "a script with a NUL byte named like a picture: blocks"
+has comment '^- `img/tool\.png`'              "a script with a NUL byte named like a picture: named as not reviewed"
+for i in $(seq 1 12); do echo "step $i"; done > img/tool.png; g add .; g commit -qm shown; run REQUIRED=true
+has sent 'File: img/tool\.png$'               "text named like a picture: sent to the model"
+{ printf 'GIF89a = 1;\n'; for i in $(seq 1 12); do echo "step($i);"; done; } > img/tool.gif; g add .; g commit -qm polyglot; run REQUIRED=true
+has sent 'File: img/tool\.gif$'               "code that opens like a GIF and holds no NUL byte: sent to the model"
+g update-ref refs/remotes/origin/pics HEAD; g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,img/b.JPG"; g commit -qm module; run BASE_REF=pics REQUIRED=true
+rc_is 1                                       "a submodule put where a picture was: blocks"; has comment '^- `img/b\.JPG`' "a submodule put where a picture was: not taken for a deleted picture"
+g reset -q --hard refs/remotes/origin/pics
+picture x.png > img/x.bin; g add .; g commit -qm other; run BASE_REF=pics REQUIRED=true
+rc_is 1                                       "a picture under another type of name: blocks"; has comment '^- `img/x\.bin`' "a picture under another type of name: named as not reviewed"
+g reset -q --hard refs/remotes/origin/pics
+printf '%%PDF\0\1' > z.pdf; printf 'line\n%.0s' $(seq 1 12) > gone.js; g add .; g commit -qm pdf; g update-ref refs/remotes/origin/pics HEAD
+g rm -q z.pdf; g commit -qm gone; run BASE_REF=pics REQUIRED=true
+rc_is 0                                       "a PDF taken out: green"; has comment '^- `z\.pdf`' "a PDF taken out: named"; has comment 'deleted binary file' "a PDF taken out: the comment says what it was"
+g rm -q gone.js; g commit -qm code; run BASE_REF=pics REQUIRED=true
+has sent 'File: gone\.js$'                    "a text file taken out beside it: still sent"
+echo '*.js -diff' > .gitattributes; g add .; g commit -qm hide; run BASE_REF=pics REQUIRED=true
+has sent 'File: gone\.js$'                    "text taken out and marked as binary by .gitattributes: still sent"
+has sent '^-line$'                            "text taken out and marked as binary by .gitattributes: what was removed is shown"
+hasnt comment '^- `gone\.js`'                 "text taken out and marked as binary by .gitattributes: not passed off as unreadable"
+g checkout -q "$home"
+
+long() { awk 'BEGIN{printf "x = \""; for(i=0;i<500;i++) printf "y"; print "\""}'; }
+g checkout -q -b longalone refs/remotes/origin/main; long > long.js; g add .; g commit -qm long; run PART_CHARS=300 REQUIRED=true
+rc_is 1                                       "one line too long to send, and nothing else: blocks, never trivial"
+has comment '^- `long\.js`'                   "one line too long to send, and nothing else: named as not reviewed"
+g update-ref refs/remotes/origin/pics HEAD; g rm -q long.js; g commit -qm gone; run BASE_REF=pics PART_CHARS=300 REQUIRED=true
+rc_is 1                                       "a file with such a line taken out: blocks"; has comment '^- `long\.js`' "a file with such a line taken out: named as not reviewed"
+g checkout -q -b loader refs/remotes/origin/main; picture x.png > logo.png; echo 'require("./logo.png")' > load.js; g add .; g commit -qm loader; run REQUIRED=true
+has sent 'File: load\.js$'                    "one line of code beside a picture: sent, never trivial"
+has sent 'pictures, fonts and deleted binary files are not shown to you' "one line of code beside a picture: the model is told what it is never shown"
+chmod +x logo.png; g add .; g commit -qm program; run REQUIRED=true
+rc_is 1                                       "a picture marked as a program: blocks"; has comment '^- `logo\.png`' "a picture marked as a program: named as not reviewed"
+g checkout -q -b swapped refs/remotes/origin/main; for i in $(seq 1 12); do echo "rule $i"; done > config.png; g add .; g commit -qm text; g update-ref refs/remotes/origin/pics HEAD
+picture x.png > config.png; g add .; g commit -qm swap; run BASE_REF=pics REQUIRED=true
+rc_is 1                                       "text swapped for a picture: blocks"; has comment '^- `config\.png`' "text swapped for a picture: named as not reviewed"
+g checkout -q -b dots refs/remotes/origin/main; mkdir -p api src 'api/a.js..HEAD:src'; echo 1 > api/a.js; echo 1 > src/b.js; printf 'run();\n\0\n' > 'api/a.js..HEAD:src/b.js'; g add .; g commit -qm dots; run REQUIRED=true
+rc_is 1                                       "a file whose name reads as a range: not taken for a deleted one"
+g checkout -q -b cmake refs/remotes/origin/main; for i in $(seq 1 12); do echo "execute_process(COMMAND step$i)"; done > CMakeLists.txt; g add .; g commit -qm cmake; run REQUIRED=true
+has sent 'File: CMakeLists\.txt$'             "code in a .txt file, and nothing else: sent, never docs-only"
+g checkout -q -b module refs/remotes/origin/main; g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,vendor"; g commit -qm module; run REQUIRED=true
+rc_is 1                                       "a submodule, and nothing else: blocks, never trivial"; has comment 'a submodule, whose code is not in this diff' "a submodule, and nothing else: says why"
+g update-ref refs/remotes/origin/pics HEAD; g rm -q --cached vendor; g commit -qm unmodule; run BASE_REF=pics REQUIRED=true
+rc_is 1                                       "a submodule taken out: blocks"; has comment 'a submodule, whose code is not in this diff' "a submodule taken out: says why"
+g checkout -q -b submodulepic module; picture x.png > m.png; g add m.png; g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,vendor.png"; g commit -qm sub; g update-ref refs/remotes/origin/pics HEAD
+g rm -q --cached vendor.png; rm -rf vendor.png; picture x.png > vendor.png; g add vendor.png; g commit -qm swapsub; run BASE_REF=pics REQUIRED=true
+rc_is 1                                       "a submodule swapped for a picture: blocks"; has comment '^- `vendor\.png`' "a submodule swapped for a picture: named as not reviewed"
+g checkout -q -b bogus refs/remotes/origin/main; echo 'export const other = 1' > zz.js; for i in $(seq 1 12); do echo "export const z$i = $i"; done > ':(bogus)x.js'; g add .; g commit -qm bogus; run REQUIRED=true
+cross; has cross '^\+export const z1 = 1'      "a file name that reads as a git pattern: the cross-file pass still sees the change"
+g checkout -q -b hiddenmodule refs/remotes/origin/main; printf '[submodule "v"]\n\tpath = vendor\n\turl = https://x/y\n\tignore = all\n' > .gitmodules; g add .gitmodules
+g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,vendor"; g commit -qm hidden; run REQUIRED=true
+rc_is 1                                       "a submodule that .gitmodules tells git to leave out: blocks"; has comment '^- `vendor`' "a submodule that .gitmodules tells git to leave out: named"
+g reset -q --hard; g checkout -q -b docmodule refs/remotes/origin/main; g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,lib.md"; g commit -qm docmodule; run REQUIRED=true
+rc_is 1                                       "a submodule named like a document: blocks"; has comment '^- `lib\.md`' "a submodule named like a document: named"
+g reset -q --hard; g checkout -q -b odd refs/remotes/origin/main; g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,vendor.lock"; g commit -qm locksub; run REQUIRED=true
+rc_is 1                                       "a submodule named like a lockfile: blocks"; has comment '^- `vendor\.lock`' "a submodule named like a lockfile: named"
+g reset -q --hard; g checkout -q -b program refs/remotes/origin/main; for i in $(seq 1 12); do echo "step $i"; done > deploy.md; chmod +x deploy.md; g add .; g commit -qm program; run REQUIRED=true
+has sent 'File: deploy\.md$'                  "a program named like a document: sent, never docs-only"
+g checkout -q -b binarydoc refs/remotes/origin/main; printf '\177ELF\0\1' > tool.md; g add .; g commit -qm binarydoc; run REQUIRED=true
+rc_is 1                                       "a binary named like a document: blocks"; has comment '^- `tool\.md`' "a binary named like a document: named"
+g checkout -q -b notes refs/remotes/origin/main; echo text > notes.md; g add .; g commit -qm notes; g update-ref refs/remotes/origin/pics HEAD
+echo '*.md -diff' > .gitattributes; g rm -q notes.md; g add .gitattributes; g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,notes.md"; g commit -qm swapdoc; run BASE_REF=pics REQUIRED=true
+rc_is 1                                       "a document swapped for a submodule and marked as binary: blocks"
+g reset -q --hard; g checkout -q -b folder refs/remotes/origin/main; for i in $(seq 1 12); do echo "was $i"; done > thing; g add .; g commit -qm thing; g update-ref refs/remotes/origin/pics HEAD
+g rm -q thing; mkdir thing; echo 'new();' > thing/a.js; echo 'thing -diff' > .gitattributes; g add .; g commit -qm folder; run BASE_REF=pics REQUIRED=true
+has sent '^-was 12$'                          "a file replaced by a folder of the same name: what was removed is shown"
+g reset -q --hard; g checkout -q -b codelock refs/remotes/origin/main; echo 'run();' > payload.lock; echo 'require("./payload.lock")' > use.js; g add .; g commit -qm codelock; run REQUIRED=true
+has sent 'File: use\.js$'                     "one line of code beside a lockfile: sent, never trivial"; has comment '^- `payload\.lock`' "one line of code beside a lockfile: the lockfile is named"
+g rm -q use.js; g commit -qm lockonly; run REQUIRED=true
+has comment '^- `payload\.lock`'              "only a lockfile: named"; has log 'Review result::nothing to review, only docs or lockfiles changed\. 1 lockfile\(s\) were not reviewed$' "only a lockfile: the result says it was not reviewed"
+g checkout -q -b mdx refs/remotes/origin/main; for i in $(seq 1 12); do echo "export const x$i = $i"; done > page.mdx; g add .; g commit -qm mdx; run REQUIRED=true
+has sent 'File: page\.mdx$'                   "code in an .mdx file, and nothing else: sent, never docs-only"
+g tag origin/main; run REQUIRED=true; g tag -d origin/main >/dev/null
+has sent 'File: page\.mdx$'                   "a tag named like the base branch: the change is still reviewed"
+g checkout -q -b nul refs/remotes/origin/main; echo '*.js diff' > .gitattributes; { printf '\0\n'; for i in $(seq 1 12); do echo "export const n$i = $i"; done; } > a1.js; echo 'export const m = 1' > b1.js; g add .; g commit -qm nul; run REQUIRED=true
+cross; has cross '^\+export const n12 = 12'    "a NUL byte in a text file: the cross-file pass still sees the change"
+g checkout -q -b big refs/remotes/origin/main; for i in $(seq 1 69); do echo "$i" > "n$i.js"; done; g add .; g commit -qm big; rm -f "$T/all"
+for turn in 1 2 3; do run MAX_CALLS=40 REQUIRED=true; jq -n --rawfile b "$T/comment" '{user:{login:"github-actions[bot]"},body:$b}' >> "$T/all"; jq -s . "$T/all" > "$T/earlier"; done
+if [ "$(calls)" = 0 ] && [ "$rc" = 0 ]; then ok "more diffs than one record holds: all pass after re-runs, and none is paid for twice"; else bad "more diffs than one record holds: still $(calls) calls on the third run, exit $rc"; fi
+rm -f "$T/earlier"
+mkdir -p "$T/awkbin"; printf '#!/bin/sh\ncase "$*" in *"dir="*) exit 1;; esac\nexec %s "$@"\n' "$(command -v awk)" > "$T/awkbin/awk"; chmod +x "$T/awkbin/awk"
+g checkout -q "$home"; run PATH="$T/awkbin:$T/bin:$PATH" REQUIRED=true
+rc_is 1                                       "a diff that cannot be split: blocks"; if [ -e "$T/sent" ] && grep -q '^File: ' "$T/sent"; then bad "a diff that cannot be split: no empty diff is sent"; else ok "a diff that cannot be split: no empty diff is sent"; fi
+g reset -q --hard; g checkout -q "$home"
+
+echo "a list of files git will not give"
+# A git that fails on one word, or on a command line over a limit, as the system does when there are too many names.
+mkdir -p "$T/gitbin"; printf '#!/usr/bin/env bash\nall="$*"; [ "${#all}" -le "${GIT_MAX:-99999}" ] || exit 126\ncase " $all " in *" ${GIT_FAIL:-none} "*) exit 128;; esac\nexec "%s" "$@"\n' "$(command -v git)" > "$T/gitbin/git"; chmod +x "$T/gitbin/git"
+run PATH="$T/gitbin:$T/bin:$PATH" GIT_FAIL=--numstat REQUIRED=true
+rc_is 1                                       "the list of changes cannot be read: blocks, never docs-only"
+has comment 'NOT REVIEWED.*could not be read' "the list of changes cannot be read: says so"
+g checkout -q -b manypics; d="$(printf 'd%.0s' $(seq 1 100))"; mkdir "$d"; for i in $(seq 1 40); do picture x.png > "$d/$i.png"; done; g add .; g commit -qm manypics
+run PATH="$T/gitbin:$T/bin:$PATH" GIT_MAX=2500 REQUIRED=true
+rc_is 0                                       "more pictures than fit on a command line: the code beside them is reviewed"
+has sent 'File: a\.js$'                       "more pictures than fit on a command line: the code is sent"
+g checkout -q "$home"
+
+echo "small changes"
+g checkout -q -b small refs/remotes/origin/main; echo 'export const s = 1' > s.js; g add .; g commit -qm small; run
+if [ -e "$T/calls" ]; then bad "one line of code: skipped as trivial"; else ok "one line of code: skipped as trivial"; fi
+run MIN_LINES=0; has sent 'File: s\.js$'      "one line of code, in a repo whose limit is 0: reviewed"
+g checkout -q "$home"
+
+echo "what the red message says"
+outage() { has log '^::error title=NOT REVIEWED::.*looks like an outage at OpenAI.*press Re-run' "$1: the check says it looks like an outage, and what to do"; has comment '^\*\*What to do\.\*\* This looks like an outage' "$1: so does the comment"; }
+for a in '' '<html>502</html>' '{"error":{"message":"You exceeded your current quota","type":"insufficient_quota"}}' '{"error":{"message":"The server had an error","type":"server_error"}}' '{"error":{"message":"slow down","code":"rate_limit_exceeded"}}'; do
+  printf '%s' "$a" > "$T/answer"; run REQUIRED=true; outage "answer '$(printf '%s' "$a" | cut -c1-60)'"
+done
+for a in '{"error":{"message":"Incorrect API key provided"}}' '{"error":{"message":"no such model"}}'; do
+  printf '%s' "$a" > "$T/answer"; run REQUIRED=true; rc_is 1 "$a: red"
+  has log '^::error title=NOT REVIEWED::.*does not look like an outage\. Check the secret' "$a: says to check the key and the model"; hasnt log 'looks like an outage at' "$a: not called an outage"
+done
+answer 'cut off' > "$T/answer"; run REQUIRED=true; hasnt log 'looks like an outage at' "an answer that was cut off: not called an outage"
+
 echo "wiring"
-if grep -Eq "^      REQUIRED: \\$\{\{ vars.SHIPIT_REVIEW_REQUIRED \|\| 'false' \}\}" "$WF"; then ok "blocking is off unless the repo variable is set"; else bad "blocking is off unless the repo variable is set"; fi
+wired() { if grep -qF -- "$1" "$WF"; then ok "$2"; else bad "$2"; fi; }
+wired "      REQUIRED: \${{ vars.SHIPIT_REVIEW_REQUIRED == 'false' && 'false' || 'true' }}" "blocking is on unless the repo variable is exactly false"
+if grep -qi 'no-review\|no-security' "$WF"; then bad "no override is left in the workflow"; else ok "no override is left in the workflow"; fi
 
 echo; echo "passed: $pass   failed: $failn"
 [ "$failn" -eq 0 ]
