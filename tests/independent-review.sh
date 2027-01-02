@@ -308,10 +308,10 @@ picture() { # picture <name>: the opening bytes of a file of that type
 }
 g checkout -q -b pics; pics; g add img; g commit -qm pics; run REQUIRED=true
 rc_is 0                                       "pictures beside code: the check stays green"
-has log 'Review result::reviewed$'            "pictures beside code: counts as reviewed"
+has log 'Review result::reviewed\. 8 picture, font or deleted binary file\(s\) were not reviewed$' "pictures beside code: the result says they were not reviewed"
 for f in a.png b.JPG c.jpeg d.gif e.webp f.ico g.woff h.woff2; do has comment "^- .img/$f.\$" "pictures beside code: names $f"; done
 has comment '^_8 picture or font file'        "pictures beside code: the comment says no model can read them"
-hasnt sent 'File: img/'                             "pictures beside code: none is sent"
+hasnt sent 'img/'                                  "pictures beside code: none is sent"
 g checkout -q "$home"; g checkout -q -b picdocs refs/remotes/origin/main; pics
 for i in $(seq 1 30); do echo "line $i"; done > guide.md; g add .; g commit -qm 'docs and pictures'; run REQUIRED=true
 rc_is 0                                       "only docs and pictures: green"
@@ -355,11 +355,20 @@ g update-ref refs/remotes/origin/pics HEAD; g rm -q long.js; g commit -qm gone; 
 rc_is 1                                       "a file with such a line taken out: blocks"; has comment '^- `long\.js`' "a file with such a line taken out: named as not reviewed"
 g checkout -q -b loader refs/remotes/origin/main; picture x.png > logo.png; echo 'require("./logo.png")' > load.js; g add .; g commit -qm loader; run REQUIRED=true
 has sent 'File: load\.js$'                    "one line of code beside a picture: sent, never trivial"
-has sent 'not shown these other changed files.*logo\.png' "one line of code beside a picture: the model is told what it was not shown"
+has sent 'pictures, fonts and deleted binary files are not shown to you' "one line of code beside a picture: the model is told what it is never shown"
 chmod +x logo.png; g add .; g commit -qm program; run REQUIRED=true
 rc_is 1                                       "a picture marked as a program: blocks"; has comment '^- `logo\.png`' "a picture marked as a program: named as not reviewed"
+g checkout -q -b swapped refs/remotes/origin/main; for i in $(seq 1 12); do echo "rule $i"; done > config.png; g add .; g commit -qm text; g update-ref refs/remotes/origin/pics HEAD
+picture x.png > config.png; g add .; g commit -qm swap; run BASE_REF=pics REQUIRED=true
+rc_is 1                                       "text swapped for a picture: blocks"; has comment '^- `config\.png`' "text swapped for a picture: named as not reviewed"
+g checkout -q -b dots refs/remotes/origin/main; mkdir -p api src 'api/a.js..HEAD:src'; echo 1 > api/a.js; echo 1 > src/b.js; printf 'run();\n\0\n' > 'api/a.js..HEAD:src/b.js'; g add .; g commit -qm dots; run REQUIRED=true
+rc_is 1                                       "a file whose name reads as a range: not taken for a deleted one"
+g checkout -q -b cmake refs/remotes/origin/main; for i in $(seq 1 12); do echo "execute_process(COMMAND step$i)"; done > CMakeLists.txt; g add .; g commit -qm cmake; run REQUIRED=true
+has sent 'File: CMakeLists\.txt$'             "code in a .txt file, and nothing else: sent, never docs-only"
 g checkout -q -b module refs/remotes/origin/main; g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,vendor"; g commit -qm module; run REQUIRED=true
 rc_is 1                                       "a submodule, and nothing else: blocks, never trivial"; has comment 'a submodule, whose code is not in this diff' "a submodule, and nothing else: says why"
+g update-ref refs/remotes/origin/pics HEAD; g rm -q --cached vendor; g commit -qm unmodule; run BASE_REF=pics REQUIRED=true
+rc_is 1                                       "a submodule taken out: blocks"; has comment 'a submodule, whose code is not in this diff' "a submodule taken out: says why"
 g reset -q --hard; g checkout -q "$home"
 
 echo "a list of files git will not give"
