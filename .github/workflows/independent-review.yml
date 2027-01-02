@@ -97,12 +97,19 @@ jobs:
 
           # Pictures and fonts, by file type. No model can read one, so they are named in the comment and do not fail the
           # check. The file must open with the bytes of one of those types and hold a NUL byte, as they all do. Anything else
-          # with such a name is sent to the model, or fails the check if it cannot be read. A file that no model can read
-          # and that was deleted is treated the same way, whatever its name: nothing is left of it to read.
+          # with such a name is sent to the model, or fails the check if it cannot be read. A deleted
+          # binary file is treated the same way, whatever its name. Deleted text never is, even if it cannot be read.
           PICS=()
           #       PNG                     JPEG     GIF                 WEBP                            ICO         WOFF and WOFF2
           OPENS='^ (89 50 4e 47 0d 0a 1a 0a|ff d8 ff|47 49 46 38 3[79] 61|52 49 46 46( ..){4} 57 45 42 50|00 00 01 00|77 4f 46 (46|32)) '
           bytes() { git cat-file blob "$1" 2>/dev/null | head -c 8000 | od -An -v -tx1 | tr -s ' \n' ' '; }
+          # The diff of one file. A deleted file with no NUL byte is text, and is read in full even if .gitattributes, which
+          # the pull request can change, calls it binary.
+          file_diff() {
+            local text=()
+            git rev-parse -q --verify "HEAD:$1" >/dev/null || [[ "$(bytes "$(git merge-base "$base" HEAD):$1") " == *" 00 "* ]] || text=(--text)
+            git --literal-pathspecs diff --no-renames ${text[@]+"${text[@]}"} "$base...HEAD" -- "$1"
+          }
           # unreadable: true if no model can read the diff in $d, and leaves the reason in $why. A single line of PART_CHARS or
           # more cannot be split and still show what changed.
           unreadable() {
@@ -114,21 +121,22 @@ jobs:
           is_picture() {
             local b d why what="Picture or font"
             if git rev-parse -q --verify "HEAD:$1" >/dev/null; then
+              [[ "$(git --literal-pathspecs ls-tree HEAD -- "$1")" == 100644* ]] || return 1   # one marked as a program is not a picture
               [[ "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" =~ \.(png|jpe?g|gif|webp|ico|woff2?)$ ]] || return 1
               b="$(bytes "HEAD:$1")"; [[ "$b" =~ $OPENS && "$b " == *" 00 "* ]] || return 1
-            else d="$(git --literal-pathspecs diff --no-renames "$base...HEAD" -- "$1")"; what="Unreadable deleted file"; unreadable || return 1; fi
+            else d="$(file_diff "$1")"; what="Deleted binary file"; unreadable && [[ "$why" != *"too long"* ]] || return 1; fi
             PICS+=("$1"); echo "$what, not sent to the model: $(printf '%s' "$1" | tr '[:cntrl:]`' ' ')"
           }
           pic_note() {
             [ "${#PICS[@]}" -gt 0 ] || return 0
-            printf '\n\n_%s picture or font file(s), or unreadable deleted file(s), changed. No model can read them, so look at them by hand (all named in the log):_\n' "${#PICS[@]}"
+            printf '\n\n_%s picture or font file(s), or deleted binary file(s), changed. No model can read them, so look at them by hand (all named in the log):_\n' "${#PICS[@]}"
             for f in "${PICS[@]:0:20}"; do printf -- '- `%s`\n' "$(printf '%s' "$f" | tr '[:cntrl:]`' ' ')"; done
           }
 
           # Changed files, excluding lockfiles. --no-renames, here and in each diff below: a renamed file is listed
           # under both paths, so the reviewer also sees what was removed from the old one.
           # Size-gate: skip the (LLM-billed) review on docs-only / trivial PRs. Counts only code-file line churn, so not
-          # .md/.mdx/.txt/.rst (except prompts under PROMPT_RE). Lines say nothing of a file no model can read, so it never counts as trivial.
+          # .md/.mdx/.txt/.rst (except prompts under PROMPT_RE). Lines say nothing of a file no model can read, or one git calls binary, so neither counts as trivial.
           git diff -z --no-renames --numstat "$base...HEAD" -- . ':(exclude,glob)**/package-lock.json' ':(exclude,glob)**/*.lock' ${SKIP[@]+"${SKIP[@]}"} > "$W/changed" || no_diff
           FILES=(); codefiles=0; codelines=0
           while IFS= read -r -d '' f; do   # added, removed and the path, with tabs between
@@ -136,20 +144,21 @@ jobs:
             is_picture "$f" && continue
             FILES+=("$f")
             [[ "$f" =~ \.(md|mdx|txt|rst)$ && ! "$f" =~ $PROMPT_RE ]] && continue
-            codefiles=$((codefiles+1)); d="$(git --literal-pathspecs diff --no-renames "$base...HEAD" -- "$f")"
-            if unreadable; then codelines=$((codelines + ${MIN_LINES:-10})); else codelines=$((codelines + added + gone)); fi
+            codefiles=$((codefiles+1)); d="$(file_diff "$f")"
+            if unreadable || [ "$added" = - ]; then codelines=$((codelines + ${MIN_LINES:-10})); else codelines=$((codelines + added + gone)); fi
           done < "$W/changed"
           if [ "${codefiles:-0}" -eq 0 ]; then
             if [ "$nskip" -gt 0 ]; then
-              gh pr comment "$PR" --body "🔍 Independent review **skipped**: nothing to review. $nskip file(s) are under paths this repo keeps out of the review (\`.github/review-skip\`), and the rest are docs, lockfiles, pictures, fonts or unreadable deleted files.$(pic_note)" || true
-              echo "::notice title=Review result::nothing to review, only docs, lockfiles and $nskip file(s) this repo keeps out of the review changed${PICS[0]:+, and pictures, fonts or unreadable deleted files}"
+              gh pr comment "$PR" --body "🔍 Independent review **skipped**: nothing to review. $nskip file(s) are under paths this repo keeps out of the review (\`.github/review-skip\`), and the rest are docs, lockfiles, pictures, fonts or deleted binary files.$(pic_note)" || true
+              echo "::notice title=Review result::nothing to review, only docs, lockfiles and $nskip file(s) this repo keeps out of the review changed${PICS[0]:+, and pictures, fonts or deleted binary files}"
               exit 0
             fi
-            gh pr comment "$PR" --body "🔍 Independent review **skipped**: only docs${PICS[0]:+, pictures, fonts, unreadable deleted files} or lockfiles changed (no code files).$(pic_note)" || true
-            echo "::notice title=Review result::nothing to review, only docs${PICS[0]:+, pictures, fonts, unreadable deleted files} or lockfiles changed"
+            gh pr comment "$PR" --body "🔍 Independent review **skipped**: only docs${PICS[0]:+, pictures, fonts, deleted binary files} or lockfiles changed (no code files).$(pic_note)" || true
+            echo "::notice title=Review result::nothing to review, only docs${PICS[0]:+, pictures, fonts, deleted binary files} or lockfiles changed"
             exit 0
           fi
-          if [ "${codelines:-0}" -lt "${MIN_LINES:-10}" ]; then
+          # Not with a picture beside it: a line that runs the picture as code could be the whole change.
+          if [ "${codelines:-0}" -lt "${MIN_LINES:-10}" ] && [ "${#PICS[@]}" -eq 0 ]; then
             gh pr comment "$PR" --body "🔍 Independent review **skipped**: trivial change (${codelines} code line(s) < ${MIN_LINES}).$skipnote$(pic_note)" || true
             echo "::notice title=Review result::nothing to review, only ${codelines} lines of code changed"
             exit 0
@@ -249,7 +258,7 @@ jobs:
             [ -n "$f" ] || continue
             # shown: the name as printed. A line break or backtick in it could break the comment or the log.
             shown="$(printf '%s' "$f" | tr '[:cntrl:]`' ' ')"
-            d="$(git --literal-pathspecs diff --no-renames "$base...HEAD" -- "$f")"
+            d="$(file_diff "$f")"
             if [ -z "$d" ]; then UNREVIEWED+=("$shown"); printf '### `%s`\n**NOT REVIEWED**: its diff could not be read\n\n' "$shown" >> "$W/findings.md"; continue; fi
             if unreadable; then
               UNREVIEWED+=("$shown"); printf '### `%s`\n**NOT REVIEWED**: %s\n\n' "$shown" "$why" >> "$W/findings.md"; continue
@@ -263,6 +272,7 @@ jobs:
             for part in "$W"/parts/*; do
               i=$((i+1)); name="$shown"; note=""
               if [ "$total" -gt 1 ]; then name="$shown (part $i of $total)"; note=" (NOTE: this is part $i of $total of this file's diff; the other parts are reviewed separately)"; fi
+              if [ "${#PICS[@]}" -gt 0 ]; then note="$note (NOTE: you were not shown these other changed files, which no model can read: $(printf '%s, ' "${PICS[@]:0:20}" | tr '[:cntrl:]`' ' ')and a line that runs or loads one of them as code is a [MUST-FIX])"; fi
               question="$(printf 'Review this file diff%s.\nFile: %s\n\n```diff\n%s\n```' "$note" "$shown" "$(cat "$part")")"
               if passed "$SYS" "$question"; then echo "Unchanged since it passed: $name"; continue; fi
               if [ "$calls" -ge "$MAX_CALLS" ] || [ "$SECONDS" -ge "$MAX_SECONDS" ]; then

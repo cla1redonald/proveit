@@ -311,7 +311,7 @@ rc_is 0                                       "pictures beside code: the check s
 has log 'Review result::reviewed$'            "pictures beside code: counts as reviewed"
 for f in a.png b.JPG c.jpeg d.gif e.webp f.ico g.woff h.woff2; do has comment "^- .img/$f.\$" "pictures beside code: names $f"; done
 has comment '^_8 picture or font file'        "pictures beside code: the comment says no model can read them"
-hasnt sent 'img/'                             "pictures beside code: none is sent"
+hasnt sent 'File: img/'                             "pictures beside code: none is sent"
 g checkout -q "$home"; g checkout -q -b picdocs refs/remotes/origin/main; pics
 for i in $(seq 1 30); do echo "line $i"; done > guide.md; g add .; g commit -qm 'docs and pictures'; run REQUIRED=true
 rc_is 0                                       "only docs and pictures: green"
@@ -338,12 +338,13 @@ rc_is 1                                       "a picture under another type of n
 g reset -q --hard refs/remotes/origin/pics
 printf '%%PDF\0\1' > z.pdf; printf 'line\n%.0s' $(seq 1 12) > gone.js; g add .; g commit -qm pdf; g update-ref refs/remotes/origin/pics HEAD
 g rm -q z.pdf; g commit -qm gone; run BASE_REF=pics REQUIRED=true
-rc_is 0                                       "a PDF taken out: green"; has comment '^- `z\.pdf`' "a PDF taken out: named"; has comment 'unreadable deleted file' "a PDF taken out: the comment says what it was"
+rc_is 0                                       "a PDF taken out: green"; has comment '^- `z\.pdf`' "a PDF taken out: named"; has comment 'deleted binary file' "a PDF taken out: the comment says what it was"
 g rm -q gone.js; g commit -qm code; run BASE_REF=pics REQUIRED=true
 has sent 'File: gone\.js$'                    "a text file taken out beside it: still sent"
 echo '*.js -diff' > .gitattributes; g add .; g commit -qm hide; run BASE_REF=pics REQUIRED=true
-rc_is 0                                       "text taken out and hidden by .gitattributes: green, like any deleted file no model can read"
-has comment '^- `gone\.js`'                   "text taken out and hidden by .gitattributes: named"
+has sent 'File: gone\.js$'                    "text taken out and marked as binary by .gitattributes: still sent"
+has sent '^-line$'                            "text taken out and marked as binary by .gitattributes: what was removed is shown"
+hasnt comment '^- `gone\.js`'                 "text taken out and marked as binary by .gitattributes: not passed off as unreadable"
 g checkout -q "$home"
 
 long() { awk 'BEGIN{printf "x = \""; for(i=0;i<500;i++) printf "y"; print "\""}'; }
@@ -351,7 +352,12 @@ g checkout -q -b longalone refs/remotes/origin/main; long > long.js; g add .; g 
 rc_is 1                                       "one line too long to send, and nothing else: blocks, never trivial"
 has comment '^- `long\.js`'                   "one line too long to send, and nothing else: named as not reviewed"
 g update-ref refs/remotes/origin/pics HEAD; g rm -q long.js; g commit -qm gone; run BASE_REF=pics PART_CHARS=300 REQUIRED=true
-rc_is 0                                       "a file with such a line taken out: green"; has comment '^- `long\.js`' "a file with such a line taken out: named"
+rc_is 1                                       "a file with such a line taken out: blocks"; has comment '^- `long\.js`' "a file with such a line taken out: named as not reviewed"
+g checkout -q -b loader refs/remotes/origin/main; picture x.png > logo.png; echo 'require("./logo.png")' > load.js; g add .; g commit -qm loader; run REQUIRED=true
+has sent 'File: load\.js$'                    "one line of code beside a picture: sent, never trivial"
+has sent 'not shown these other changed files.*logo\.png' "one line of code beside a picture: the model is told what it was not shown"
+chmod +x logo.png; g add .; g commit -qm program; run REQUIRED=true
+rc_is 1                                       "a picture marked as a program: blocks"; has comment '^- `logo\.png`' "a picture marked as a program: named as not reviewed"
 g checkout -q -b module refs/remotes/origin/main; g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,vendor"; g commit -qm module; run REQUIRED=true
 rc_is 1                                       "a submodule, and nothing else: blocks, never trivial"; has comment 'a submodule, whose code is not in this diff' "a submodule, and nothing else: says why"
 g reset -q --hard; g checkout -q "$home"
