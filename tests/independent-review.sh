@@ -372,13 +372,25 @@ rc_is 1                                       "a submodule taken out: blocks"; h
 g checkout -q -b submodulepic module; picture x.png > m.png; g add m.png; g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,vendor.png"; g commit -qm sub; g update-ref refs/remotes/origin/pics HEAD
 g rm -q --cached vendor.png; rm -rf vendor.png; picture x.png > vendor.png; g add vendor.png; g commit -qm swapsub; run BASE_REF=pics REQUIRED=true
 rc_is 1                                       "a submodule swapped for a picture: blocks"; has comment '^- `vendor\.png`' "a submodule swapped for a picture: named as not reviewed"
-g checkout -q -b bogus refs/remotes/origin/main; for n in 'zz.js' ':(bogus)x.js'; do for i in $(seq 1 12); do echo "export const z$i = $i"; done > "$n"; done; g add .; g commit -qm bogus; run REQUIRED=true
+g checkout -q -b bogus refs/remotes/origin/main; echo 'export const other = 1' > zz.js; for i in $(seq 1 12); do echo "export const z$i = $i"; done > ':(bogus)x.js'; g add .; g commit -qm bogus; run REQUIRED=true
 cross; has cross '^\+export const z1 = 1'      "a file name that reads as a git pattern: the cross-file pass still sees the change"
 g checkout -q -b hiddenmodule refs/remotes/origin/main; printf '[submodule "v"]\n\tpath = vendor\n\turl = https://x/y\n\tignore = all\n' > .gitmodules; g add .gitmodules
 g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,vendor"; g commit -qm hidden; run REQUIRED=true
 rc_is 1                                       "a submodule that .gitmodules tells git to leave out: blocks"; has comment '^- `vendor`' "a submodule that .gitmodules tells git to leave out: named"
 g reset -q --hard; g checkout -q -b docmodule refs/remotes/origin/main; g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,lib.md"; g commit -qm docmodule; run REQUIRED=true
 rc_is 1                                       "a submodule named like a document: blocks"; has comment '^- `lib\.md`' "a submodule named like a document: named"
+g reset -q --hard; g checkout -q -b odd refs/remotes/origin/main; g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,vendor.lock"; g commit -qm locksub; run REQUIRED=true
+rc_is 1                                       "a submodule named like a lockfile: blocks"; has comment '^- `vendor\.lock`' "a submodule named like a lockfile: named"
+g reset -q --hard; g checkout -q -b program refs/remotes/origin/main; for i in $(seq 1 12); do echo "step $i"; done > deploy.md; chmod +x deploy.md; g add .; g commit -qm program; run REQUIRED=true
+has sent 'File: deploy\.md$'                  "a program named like a document: sent, never docs-only"
+g checkout -q -b binarydoc refs/remotes/origin/main; printf '\177ELF\0\1' > tool.md; g add .; g commit -qm binarydoc; run REQUIRED=true
+rc_is 1                                       "a binary named like a document: blocks"; has comment '^- `tool\.md`' "a binary named like a document: named"
+g checkout -q -b notes refs/remotes/origin/main; echo text > notes.md; g add .; g commit -qm notes; g update-ref refs/remotes/origin/pics HEAD
+echo '*.md -diff' > .gitattributes; g rm -q notes.md; g add .gitattributes; g update-index --add --cacheinfo "160000,1111111111111111111111111111111111111111,notes.md"; g commit -qm swapdoc; run BASE_REF=pics REQUIRED=true
+rc_is 1                                       "a document swapped for a submodule and marked as binary: blocks"
+g reset -q --hard; g checkout -q -b folder refs/remotes/origin/main; for i in $(seq 1 12); do echo "was $i"; done > thing; g add .; g commit -qm thing; g update-ref refs/remotes/origin/pics HEAD
+g rm -q thing; mkdir thing; echo 'new();' > thing/a.js; echo 'thing -diff' > .gitattributes; g add .; g commit -qm folder; run BASE_REF=pics REQUIRED=true
+has sent '^-was 12$'                          "a file replaced by a folder of the same name: what was removed is shown"
 g reset -q --hard; g checkout -q -b codelock refs/remotes/origin/main; echo 'run();' > payload.lock; echo 'require("./payload.lock")' > use.js; g add .; g commit -qm codelock; run REQUIRED=true
 has sent 'File: use\.js$'                     "one line of code beside a lockfile: sent, never trivial"; has comment '^- `payload\.lock`' "one line of code beside a lockfile: the lockfile is named"
 g rm -q use.js; g commit -qm lockonly; run REQUIRED=true

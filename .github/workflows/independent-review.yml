@@ -105,7 +105,12 @@ jobs:
           OPENS='^ (89 50 4e 47 0d 0a 1a 0a|ff d8 ff|47 49 46 38 3[79] 61|52 49 46 46( ..){4} 57 45 42 50|00 00 01 00|77 4f 46 (46|32)) '
           MB="$(git merge-base "$base" HEAD)"
           # Asked of the tree, not by rev-parse, which reads a name holding .. as a range and says the file is gone.
-          here() { [ -n "$(git --literal-pathspecs ls-tree HEAD -- "$1")" ]; }
+          here() { [[ "$(git --literal-pathspecs ls-tree HEAD -- "$1")" == 1* ]]; }   # a folder, 040000, is not the file
+          # A name alone proves nothing. Only an ordinary file, before and after, can count as a lockfile or a document: not
+          # a program, a link or a submodule. And a document is text.
+          plain() { ! { git --literal-pathspecs ls-tree HEAD -- "$1"; git --literal-pathspecs ls-tree "$MB" -- "$1"; } | grep -qv '^100644 '; }
+          lockfile() { [[ "$1" =~ (^|/)package-lock\.json$|\.lock$ ]] && plain "$1"; }
+          text() { plain "$1" && [[ "$(bytes "HEAD:$1") " != *" 00 "* ]]; }
           bytes() { git cat-file blob "$1" 2>/dev/null | head -c 8000 | od -An -v -tx1 | tr -s ' \n' ' '; }
           # The diff of one file. A deleted file with no NUL byte is text, and is read in full even if .gitattributes, which
           # the pull request can change, calls it binary.
@@ -144,19 +149,19 @@ jobs:
           # under both paths, so the reviewer also sees what was removed from the old one.
           # Size-gate: skip the (LLM-billed) review on docs-only / trivial PRs. Counts only code-file line churn, so not
           # .md/.rst (except prompts under PROMPT_RE). Lines say nothing of a file no model can read, or one git calls binary, so neither counts as trivial.
-          git diff --ignore-submodules=none -z --no-renames --numstat "$base...HEAD" -- . ':(exclude,glob)**/package-lock.json' ':(exclude,glob)**/*.lock' ${SKIP[@]+"${SKIP[@]}"} > "$W/changed" || no_diff
-          FILES=(); codefiles=0; codelines=0
+          git diff --ignore-submodules=none -z --no-renames --numstat "$base...HEAD" -- . ${SKIP[@]+"${SKIP[@]}"} > "$W/changed" || no_diff
+          FILES=(); LOCKS=(); codefiles=0; codelines=0
           while IFS= read -r -d '' f; do   # added, removed and the path, with tabs between
             added="${f%%$'\t'*}"; f="${f#*$'\t'}"; gone="${f%%$'\t'*}"; f="${f#*$'\t'}"
+            if lockfile "$f"; then LOCKS+=("$(printf '%s' "$f" | tr '[:cntrl:]`' ' ')"); continue; fi
             is_picture "$f" && continue
             FILES+=("$f")
-            d="$(file_diff "$f")"
-            [[ "$f" =~ \.(md|rst)$ && ! "$f" =~ $PROMPT_RE ]] && ! { unreadable && [[ "$why" == "a submodule"* ]]; } && continue   # a submodule can be called lib.md
-            codefiles=$((codefiles+1))
+            [[ "$f" =~ \.(md|rst)$ && ! "$f" =~ $PROMPT_RE ]] && text "$f" && continue
+            codefiles=$((codefiles+1)); d="$(file_diff "$f")"
             if unreadable || [ "$added" = - ]; then codelines=$((codelines + ${MIN_LINES:-10})); else codelines=$((codelines + added + gone)); fi
           done < "$W/changed"
           # Lockfiles are long, machine-written and paid for by the token, so they are left out. The comment says so.
-          locks="$(git diff --ignore-submodules=none --no-renames --name-only "$base...HEAD" -- ':(glob)**/package-lock.json' ':(glob)**/*.lock' | tr -d '`')"; nlocks="$(printf '%s' "$locks" | grep -c .)"
+          nlocks="${#LOCKS[@]}"; locks="$(printf '%s\n' ${LOCKS[@]+"${LOCKS[@]}"})"
           if [ "$nlocks" -gt 0 ]; then echo "Lockfiles not sent to the model:"; printf '%s\n' "$locks" | sed 's/^/| /'; fi
           lock_note() { [ "$nlocks" -eq 0 ] || { printf '\n\n_%s lockfile(s) changed. They are not sent to the model, so check them by hand (all named in the log):_\n' "$nlocks"; printf '%s\n' "$locks" | head -20 | sed 's/.*/- `&`/'; }; }
           left="$(pic_result)"; if [ "$nlocks" -gt 0 ]; then left="$left. $nlocks lockfile(s) were not reviewed"; fi
